@@ -24,15 +24,59 @@
 static HWND gWnd, gStep, gDetail, gBar, gCancel;
 static int gSteps, gStepNo;
 static WCHAR gStepText[256];
-static volatile BOOL gCancelled;
+static volatile BOOL gCanceled;
 static HFONT gFont;
 
-BOOL OuCancelled(void) { return gCancelled; }
+BOOL OuCanceled(void) { return gCanceled; }
+
+/* ---- RecompLauncher's setup step (ousetup.h) */
+static BOOL gPrepare, gFetch, gWorked;
+static int gFrom = 0, gTo = 100, gProgSteps = 1, gShown = -1;
+void OuPrint(const WCHAR* Text)
+{
+	char B[2400]; DWORD W; int N = WideCharToMultiByte(CP_UTF8, 0, Text, -1, B, sizeof(B) - 2, NULL, NULL); HANDLE H = GetStdHandle(STD_OUTPUT_HANDLE);
+	if (N < 1 || !H || H == INVALID_HANDLE_VALUE) return;
+	B[N - 1] = '\n'; WriteFile(H, B, N, &W, NULL);
+}
+void OuPrepareMode(BOOL Fetch) { gPrepare = TRUE; gFetch = Fetch; }
+void OuPrepareRange(int From, int To, int Steps) { gFrom = From; gTo = To; gProgSteps = Steps; }
+BOOL OuPrepareWorked(void) { return gWorked; }
+/* the number never goes back (a step may count its parts one after the other) */
+static void PrepareLine(int Percent, const WCHAR* Detail)
+{
+	WCHAR B[800]; int Steps = gSteps > 0 ? gSteps : 1, No = gStepNo > Steps ? Steps : (gStepNo > 0 ? gStepNo : 1), P;
+	P = gFrom * 100 + (gTo - gFrom) * ((No - 1) * 100 + Percent) / Steps;
+	if (P <= gShown) { if (Percent > 0) return; P = gShown; }
+	gShown = P;
+	_snwprintf(B, 800, L"progress %d.%04d %s%s%s", P / 10000, P % 10000, gStepText, Detail ? L": " : L"", Detail ? Detail : L""); B[799] = 0;
+	OuPrint(B);
+}
+BOOL OuLauncherData(WCHAR* Out)
+{
+	DWORD N = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", Out, MAX_PATH);
+	if (!N || N >= MAX_PATH) { Out[0] = 0; return FALSE; }
+	return TRUE;
+}
+BOOL OuHasArg(const WCHAR* Name)
+{
+	int N = 0, I; BOOL Has = FALSE; WCHAR** A = CommandLineToArgvW(GetCommandLineW(), &N);
+	for (I = 1; A && I < N; I++) if (!wcscmp(A[I], Name)) Has = TRUE;
+	if (A) LocalFree(A);
+	return Has;
+}
+BOOL OuArgValue(const WCHAR* Prefix, WCHAR* Out)
+{
+	int N = 0, I, L = lstrlenW(Prefix); WCHAR** A = CommandLineToArgvW(GetCommandLineW(), &N);
+	Out[0] = 0;
+	for (I = 1; A && I < N && !Out[0]; I++) if (!wcsncmp(A[I], Prefix, L) && lstrlenW(A[I] + L) < MAX_PATH) lstrcpyW(Out, A[I] + L);
+	if (A) LocalFree(A);
+	return Out[0] != 0;
+}
 
 static LRESULT CALLBACK WndProc(HWND H, UINT M, WPARAM W, LPARAM L)
 {
-	if (M == WM_COMMAND && LOWORD(W) == 2) { gCancelled = TRUE; EnableWindow(gCancel, FALSE); SetWindowTextW(gDetail, L"Cancelling ..."); return 0; }
-	if (M == WM_CLOSE) { gCancelled = TRUE; return 0; }
+	if (M == WM_COMMAND && LOWORD(W) == 2) { gCanceled = TRUE; EnableWindow(gCancel, FALSE); SetWindowTextW(gDetail, L"Canceling ..."); return 0; }
+	if (M == WM_CLOSE) { gCanceled = TRUE; return 0; }
 	return DefWindowProcW(H, M, W, L);
 }
 
@@ -53,6 +97,7 @@ void OuUiOpen(const WCHAR* Title)
 {
 	WNDCLASSW C; RECT R; int W = 520, H = 190, X, Y;
 	INITCOMMONCONTROLSEX Cc = { sizeof(Cc), ICC_PROGRESS_CLASS };
+	if (gPrepare) { gSteps = 0; gStepNo = 0; gCanceled = FALSE; return; }
 	InitCommonControlsEx(&Cc);
 	ZeroMemory(&C, sizeof(C));
 	C.lpfnWndProc = WndProc; C.hInstance = GetModuleHandleW(NULL); C.lpszClassName = L"OuSetupWindow";
@@ -68,7 +113,7 @@ void OuUiOpen(const WCHAR* Title)
 	gBar = Ctl(PROGRESS_CLASSW, L"", 0, 16, 72, W - 48, 22, 12);
 	SendMessageW(gBar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
 	gCancel = Ctl(L"BUTTON", L"Cancel", BS_PUSHBUTTON, W - 16 - 90 - 16, 108, 90, 26, 2);
-	gSteps = 0; gStepNo = 0; gCancelled = FALSE;
+	gSteps = 0; gStepNo = 0; gCanceled = FALSE;
 	OuUiPump();
 }
 void OuUiSteps(int Total) { gSteps = Total; gStepNo = 0; }
@@ -81,6 +126,7 @@ static void ShowStep(void)
 void OuUiStep(const WCHAR* Text)
 {
 	gStepNo++; lstrcpynW(gStepText, Text, 256);
+	if (gPrepare) { gWorked = TRUE; PrepareLine(0, NULL); return; }
 	if (!gWnd) return;
 	ShowStep(); SetWindowTextW(gDetail, L""); SendMessageW(gBar, PBM_SETPOS, 0, 0);
 	OuUiPump();
@@ -89,6 +135,7 @@ void OuUiProgress(int Percent, const WCHAR* Detail)
 {
 	static DWORD Last;
 	DWORD Now = GetTickCount();
+	if (gPrepare) { if (Percent > 0) PrepareLine(Percent > 100 ? 100 : Percent, Detail); return; }
 	if (!gWnd) return;
 	if (Now - Last < 40 && Percent > 0 && Percent < 100) return;      /* 25 repaints a second are enough */
 	Last = Now;
@@ -102,8 +149,8 @@ void OuUiClose(void)
 	if (gWnd) { DestroyWindow(gWnd); gWnd = NULL; OuUiPump(); }
 }
 
-void OuError(const WCHAR* Title, const WCHAR* Text) { MessageBoxW(gWnd, Text, Title, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND); }
-BOOL OuAsk(const WCHAR* Title, const WCHAR* Text) { return MessageBoxW(gWnd, Text, Title, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES; }
+void OuError(const WCHAR* Title, const WCHAR* Text) { if (gPrepare) { OuPrint(Text); return; } MessageBoxW(gWnd, Text, Title, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND); }
+BOOL OuAsk(const WCHAR* Title, const WCHAR* Text) { return !gPrepare && MessageBoxW(gWnd, Text, Title, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES; }
 
 /* ================================================================== paths and files */
 void OuJoin(WCHAR* Out, const WCHAR* A, const WCHAR* B)
@@ -189,7 +236,7 @@ static BOOL CopyRec(const WCHAR* From, const WCHAR* To, void (*Progress)(int, in
 		OuJoin(A, From, F.cFileName); OuJoin(B, To, F.cFileName); if (!A[0] || !B[0]) { Ok = FALSE; continue; }
 		if (F.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (!CopyRec(A, B, Progress, Done, Total)) Ok = FALSE; }
 		else { if (!CopyOne(A, B)) Ok = FALSE; (*Done)++; if (Progress) Progress(*Done, Total); }
-		if (gCancelled) { Ok = FALSE; break; }
+		if (gCanceled) { Ok = FALSE; break; }
 	} while (FindNextFileW(H, &F));
 	FindClose(H); return Ok;
 }
@@ -200,6 +247,7 @@ BOOL OuCopyTree(const WCHAR* From, const WCHAR* To, void (*Progress)(int, int))
 BOOL OuDataDir(const WCHAR* Name, WCHAR* Out)
 {
 	WCHAR B[MAX_PATH];
+	if (OuLauncherData(B)) { OuJoin(Out, B, L"cache"); return Out[0] && OuMakeDirs(Out); }      /* (the download and the remembered folder: not worth a backup) */
 	if (FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE, NULL, 0, B))) return FALSE;
 	OuJoin(Out, B, Name); if (!Out[0]) return FALSE;
 	return OuMakeDirs(Out);
@@ -240,7 +288,7 @@ BOOL OuSha256File(const WCHAR* Path, char Hex[65], void (*Progress)(int))
 	{
 		if (!NT_SUCCESS(BCryptHashData(Hh, Buf, N, 0))) goto done;
 		Done += N; if (Progress && Sz.QuadPart) Progress((int)(Done * 100 / (unsigned long long)Sz.QuadPart));
-		OuUiPump(); if (gCancelled) goto done;
+		OuUiPump(); if (gCanceled) goto done;
 	}
 	if (!NT_SUCCESS(BCryptFinishHash(Hh, Dig, 32, 0))) goto done;
 	for (I = 0; I < 32; I++) { static const char X[] = "0123456789abcdef"; Hex[I * 2] = X[Dig[I] >> 4]; Hex[I * 2 + 1] = X[Dig[I] & 15]; }
@@ -272,10 +320,10 @@ static BOOL FetchFile(const WCHAR* Url, const WCHAR* Part, unsigned long long Si
 	while (ReadFile(In, Buf, sizeof(Buf), &N, NULL) && N)
 	{
 		WriteFile(Out, Buf, N, &W, NULL); Done += N;
-		MB(T, Done, Size); OuUiProgress((int)(Done * 100 / (Size ? Size : 1)), T); if (gCancelled) break;
+		MB(T, Done, Size); OuUiProgress((int)(Done * 100 / (Size ? Size : 1)), T); if (gCanceled) break;
 	}
 	CloseHandle(In); CloseHandle(Out);
-	return !gCancelled;
+	return !gCanceled;
 }
 
 static BOOL FetchHttp(const OuAsset* A, const WCHAR* Part, WCHAR* Err)
@@ -311,7 +359,7 @@ static BOOL FetchHttp(const OuAsset* A, const WCHAR* Part, WCHAR* Err)
 		if (!N) break;
 		if (!WriteFile(F, Buf, N, &W, NULL) || W != N) { lstrcpyW(Err, L"Could not write the download (is the disk full?)."); goto done; }
 		Done += N; MB(T, Done, A->Size); OuUiProgress((int)(Done * 100 / (A->Size ? A->Size : 1)), T);
-		if (gCancelled) { lstrcpyW(Err, L"Cancelled."); goto done; }
+		if (gCanceled) { lstrcpyW(Err, L"Canceled."); goto done; }
 	}
 	Ok = TRUE;
 done:
@@ -342,7 +390,7 @@ BOOL OuDownload(const OuAsset* A, const WCHAR* Dest, WCHAR* Err)
 		}
 		else if (!_wcsnicmp(A->Url, L"file:///", 8)) Got = FetchFile(A->Url, Part, A->Size);
 		else Got = FetchHttp(A, Part, Err);
-		if (gCancelled) { lstrcpyW(Err, L"Cancelled."); return FALSE; }
+		if (gCanceled) { lstrcpyW(Err, L"Canceled."); return FALSE; }
 		if (!Got) Sleep(1500);
 	}
 	if (!Got) { if (!Err[0]) lstrcpyW(Err, L"The download failed."); return FALSE; }
@@ -557,7 +605,7 @@ BOOL OuUnzip(const WCHAR* Zip, const WCHAR* DestDir, OuMapFn Map, void* User, WC
 			Done += Usize;
 			wsprintfW(T, L"%u of %u MB", (unsigned)(Done >> 20), (unsigned)(Total >> 20));
 			OuUiProgress(Total ? (int)(Done * 100 / Total) : 100, T);
-			if (gCancelled) { lstrcpyW(Err, L"Cancelled."); goto done; }
+			if (gCanceled) { lstrcpyW(Err, L"Canceled."); goto done; }
 		}
 	}
 	OuUiProgress(100, NULL);
@@ -601,7 +649,7 @@ int OuRun(WCHAR* Cmd, const WCHAR* Cwd, void (*Line)(const char*, void*), void* 
 			break;
 		}
 		OuUiPump();
-		if (gCancelled) { TerminateProcess(Pi.hProcess, 1); }
+		if (gCanceled) { TerminateProcess(Pi.hProcess, 1); }
 	}
 	if (Ll) { Ln[Ll] = 0; if (Line) Line(Ln, User); }
 	GetExitCodeProcess(Pi.hProcess, &Code);
@@ -640,11 +688,12 @@ BOOL OuChooseGame(const WCHAR* AppName, const WCHAR* AppId, BOOL (*IsGameFolder)
 	WCHAR Self[MAX_PATH], Data[MAX_PATH], Rem[MAX_PATH], Try[MAX_PATH], Up[MAX_PATH], Msg[1400]; char Mb[MAX_PATH * 3];
 	if (!OuSelfDir(Self) || !OuDataDir(AppId, Data)) { OuError(AppName, L"Could not find the program's folders."); return FALSE; }
 	OuJoin(Rem, Data, L"game-dir.txt"); Target[0] = 0;
-	{	/* --game-dir=<folder> on the command line, as the read-mes say (it was only passed on to the game, and the first start still asked) */
-		int N = 0, I; WCHAR** A = CommandLineToArgvW(GetCommandLineW(), &N);
-		for (I = 1; A && I < N && !Target[0]; I++)
-			if (!wcsncmp(A[I], L"--game-dir=", 11) && A[I][11] && IsGameFolder(A[I] + 11)) lstrcpynW(Target, A[I] + 11, MAX_PATH);
-		if (A) LocalFree(A);
+	/* --game-dir=<folder> on the command line, as the read-mes say (it was only passed on to the game, and the first start still asked) */
+	if (OuArgValue(L"--game-dir=", Try) && IsGameFolder(Try)) lstrcpyW(Target, Try);
+	if (!Target[0] && gPrepare)      /* (never another folder than the one given, and no question) */
+	{
+		_snwprintf(Msg, 1400, L"wrong-input game That folder is not an installed %s (choose %s).", AppName, GameHint); OuPrint(Msg);
+		return FALSE;
 	}
 	if (!Target[0] && GetEnvironmentVariableW(L"OU_GAME_DIR", Try, MAX_PATH) && IsGameFolder(Try)) lstrcpyW(Target, Try);       /* (for scripts and tests) */
 	if (!Target[0] && OuReadText(Rem, Mb, sizeof(Mb))) { MultiByteToWideChar(CP_UTF8, 0, Mb, -1, Try, MAX_PATH); if (IsGameFolder(Try)) lstrcpyW(Target, Try); }
@@ -670,7 +719,7 @@ static void StepsLine(const char* L, void* U)
 	StepsState* S = (StepsState*)U; WCHAR W[400]; int N, P = 0;
 	if (!strncmp(L, "== ", 3) || !strncmp(L, "PROGRESS ", 9))
 	{
-		if (!S->Open) { OuUiOpen(S->Title); OuUiSteps(0); S->Open = TRUE; }
+		if (!S->Open) { OuUiOpen(S->Title); OuUiSteps(gPrepare ? gProgSteps : 0); S->Open = TRUE; }
 		if (L[0] == '=') { MultiByteToWideChar(CP_UTF8, 0, L + 3, -1, W, 400); OuUiStep(W); OuUiProgress(-1, NULL); }
 		else
 		{
@@ -695,12 +744,13 @@ int OuRunSteps(WCHAR* Cmd, const WCHAR* Cwd, const WCHAR* Title, char* Last, int
 static BOOL EnsureOnce(const OuGame* G, WCHAR* Target)
 {
 	WCHAR Self[MAX_PATH], Data[MAX_PATH], Rem[MAX_PATH], Stamp[MAX_PATH], Payload[MAX_PATH], Err[512] = L"", Dl[MAX_PATH], Msg[1400];
-	char Have[600], Cur[600], Want[600], Id[300], Eng[300]; BOOL NeedEngine, NeedPayload; int Steps; WCHAR Try2[8];
+	char Have[600], Cur[600], Want[600], Id[300], Eng[300]; BOOL NeedEngine, NeedPayload; int Steps; WCHAR Try2[8], Try3[MAX_PATH];
 	if (!OuSelfDir(Self) || !OuDataDir(G->AppId, Data)) { OuError(G->AppName, L"Could not find the program's folders."); return FALSE; }
 	OuJoin(Rem, Data, L"game-dir.txt");
 
 	/* ---- the folder */
-	if (G->OwnFolder) lstrcpyW(Target, Self);
+	if (G->OwnFolder && OuLauncherData(Try3)) { OuJoin(Target, Try3, L"game"); if (!Target[0] || !OuMakeDirs(Target)) { OuError(G->AppName, L"Could not make the game's folder (is its path too long?)."); return FALSE; } }
+	else if (G->OwnFolder) lstrcpyW(Target, Self);
 	else if (!OuChooseGame(G->AppName, G->AppId, G->IsGameFolder, G->GameHint, Target)) return FALSE;
 
 	/* ---- what is installed */
@@ -723,7 +773,12 @@ static BOOL EnsureOnce(const OuGame* G, WCHAR* Target)
 		else
 			wsprintfW(Msg, L"%s sets up its engine now:\n\n  - downloads %s from github.com/OldUnreal (about %u MB) and checks it against OldUnreal's published checksum\n  - installs it into your game folder, as OldUnreal's own installer does (its files replace the game's older ones):\n      %s\n  - adds this port's files, changes what the port needs changed and deletes the download\n\nMake a copy of the folder first if you want to keep the original.\n\nContinue?",
 				G->AppName, G->EngineWhat, (unsigned)(G->Engine->Size >> 20), Target);
-		if (!GetEnvironmentVariableW(L"OU_ASSUME_YES", Try2, 8) && !OuAsk(G->AppName, Msg)) return FALSE;      /* (OU_ASSUME_YES: no question; for scripts and tests) */
+		if (gPrepare && !gFetch)
+		{
+			wsprintfW(Msg, L"%s needs %s, which only OldUnreal may distribute. Turn on its download in Easy Setup and set the game up again.", G->AppName, G->EngineWhat);
+			OuError(G->AppName, Msg); return FALSE;
+		}
+		if (!gFetch && !GetEnvironmentVariableW(L"OU_ASSUME_YES", Try2, 8) && !OuAsk(G->AppName, Msg)) return FALSE;      /* (OU_ASSUME_YES: no question; for scripts and tests) */
 	}
 
 	wsprintfW(Msg, L"%s: setting up", G->AppName);

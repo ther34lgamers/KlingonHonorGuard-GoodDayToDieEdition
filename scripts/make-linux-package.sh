@@ -12,6 +12,8 @@
 # The zip:
 #   <top>/<start>.sh, <desktop>      what the player starts (the script runs app/AppRun; the .desktop file starts the script)
 #   <top>/README.txt, <extra files>  the player's instructions, licenses
+#   <top>/app/recomplauncher.json    when the repository has one: only for the AppImage (its top folder is app/), which is the build
+#                                    RecompLauncher installs on Linux and the one the file names
 #   <top>/app/AppRun, game.conf, game.id, setup/{ou-setup.sh,oldunreal.manifest}, game/ (the payload, .ou-arch, .payload-id)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo="$(cd "$here/.." && pwd)"
@@ -36,6 +38,7 @@ t="$stage/$top"; mkdir -p "$t/app/setup"
 cp -a "$payload" "$t/app/game"
 printf '%s\n' "$arch" > "$t/app/game/.ou-arch"; printf '%s\n' "$id" > "$t/app/game/.payload-id"
 install -m 755 "$repo/packaging/appimage/AppRun" "$t/app/AppRun"
+[[ ! -f "$repo/recomplauncher.json" ]] || install -m 644 "$repo/recomplauncher.json" "$t/app/recomplauncher.json"
 install -m 644 "$conf" "$t/app/game.conf"; printf '%s\n' "$game" > "$t/app/game.id"
 install -m 644 "$repo/packaging/setup/ou-setup.sh" "$repo/packaging/setup/oldunreal.manifest" "$t/app/setup/"
 cat > "$t/$start" <<START

@@ -16,6 +16,11 @@
 # the same window, fd 3, its part of the bar after OU_PROG_FROM) and starts the engine. A newer setup app of ours puts the
 # kept files back and adds its own files again: no new download unless OldUnreal's disk image changes.
 #
+# Under RecompLauncher (RECOMPLAUNCHER_DATA, its folder for everything a game makes) nothing goes to Application Support: the engine
+# is in <that folder>/engine and the rest where the game's start script puts it. --prepare is its setup step: no window and no question,
+# "progress <0-1> <text>" lines, and the download only with --fetch-oldunreal (the player's tick; OldUnreal alone may distribute
+# the patch). Its Play never sets anything up.
+#
 # For tests: OU_NO_GUI=1 (no dialogs, the steps on stderr; also under UEM_TEST_INSERT), OU_ASSUME_YES=1, OU_LOCAL_DIR=<folder with
 # the disk image> (copied, not downloaded), OU_SETUP_ONLY=1 (stop when the game's app is in place; prints its path).
 here="$(cd "$(dirname "$0")/.." && pwd)"                       # this app's Contents
@@ -24,9 +29,14 @@ ou="$here/Resources/ou"
 # shellcheck source=/dev/null
 . "$ou/setup.conf"                                            # OU_NAME OU_TITLE OU_WHAT OU_ENGINE_DIR OU_FILE OU_SHA OU_BYTES OU_URL OU_INNER OU_EXE OU_EXE_SHA OU_ID
 ED="$HOME/Library/Application Support/$OU_ENGINE_DIR"; app="$ED/$OU_NAME.app"; work="$ED/setup-work"
+rl="${RECOMPLAUNCHER_DATA:-}"; [[ -n "$rl" ]] && { ED="$rl/engine"; app="$ED/$OU_NAME.app"; work="$ED/setup-work"; }
+prepare=0; fetch=0
+for a in "$@"; do case "$a" in --prepare) prepare=1 ;; --fetch-oldunreal) fetch=1 ;; esac; done
+if [[ $prepare == 1 ]]; then export OU_UI=launcher; elif [[ "${OU_UI:-}" == launcher ]]; then unset OU_UI; fi
 nogui=0; [[ -n "${OU_NO_GUI:-}${UEM_TEST_INSERT:-}" ]] && nogui=1
 
 say() {
+  [[ $prepare == 1 || -n "$rl" ]] && { echo "$1"; return 0; }
   [[ $nogui == 1 ]] && { echo "dialog: $1" >&2; return 0; }
   osascript - "$1" "$OU_TITLE" >/dev/null 2>&1 <<'EOF' || echo "$1" >&2
 on run argv
@@ -35,7 +45,7 @@ end run
 EOF
 }
 ask() {
-  [[ $nogui == 1 || "${OU_ASSUME_YES:-0}" == 1 ]] && return 0
+  [[ $nogui == 1 || $prepare == 1 || "${OU_ASSUME_YES:-0}" == 1 ]] && return 0
   osascript - "$1" "$OU_TITLE" >/dev/null 2>&1 <<'EOF'
 on run argv
   display dialog (item 1 of argv) buttons {"Quit", "Continue"} default button 2 cancel button 1 with title (item 2 of argv)
@@ -44,6 +54,9 @@ EOF
 }
 win=0
 prog() {   # prog <percent of the whole first start> <status>
+  if [[ $prepare == 1 ]]; then   # (the engine's 0 to 80 of the window's bar are the first quarter here: the long part comes after it)
+    printf 'progress 0.%04d %s\n' $(( $1 * 2500 / 80 )) "$2"; return 0
+  fi
   if [[ $nogui == 1 ]]; then echo "progress: $1 $2" >&2; return 0; fi
   if [[ $win == 0 ]]; then exec 3> >("$here/MacOS/ouprogress" "$OU_TITLE" 3>&-); win=1; fi
   printf '%s\t%s\n' "$1" "$2" >&3 2>/dev/null || true
@@ -52,7 +65,9 @@ mnt=""
 cleanup() { [[ -n "$mnt" ]] && hdiutil detach -quiet -force "$mnt" 2>/dev/null; rm -rf "${work:?}"; }
 fail() {
   [[ $win == 1 ]] && exec 3>&-
-  cleanup; say "The setup of $OU_TITLE did not finish: $1
+  cleanup
+  [[ $prepare == 1 ]] && { echo "The setup of $OU_TITLE did not finish: $1"; exit 1; }
+  say "The setup of $OU_TITLE did not finish: $1
 
 Nothing was changed outside $ED. Start the app again to retry."
   exit 1
@@ -63,8 +78,12 @@ mb() { echo $(( ($1 + 524288) / 1048576 )); }
 ready() { [[ -x "$app/Contents/MacOS/Launcher" && "$(cat "$ED/installed/id" 2>/dev/null)" == "$OU_ID" ]]; }
 
 if ! ready; then
+  [[ -n "$rl" && $prepare == 0 && "${OU_SETUP_ONLY:-0}" != 1 ]] && { say "$OU_TITLE is not set up yet, or was updated: run its setup in RecompLauncher."; exit 1; }
   mkdir -p "$ED" || fail "cannot create $ED."
   update=0; [[ -d "$app" && -d "$ED/stock" && "$(cat "$ED/installed/sha" 2>/dev/null)" == "$OU_SHA" ]] && update=1
+  if [[ $update == 0 && $prepare == 1 && $fetch == 0 ]]; then
+    say "$OU_TITLE needs OldUnreal's $OU_WHAT, which only OldUnreal may distribute. Turn on its download in Easy Setup and set the game up again."; exit 1
+  fi
   if [[ $update == 0 ]]; then
     ask "The first start sets up the game's engine, once:
 
@@ -87,6 +106,7 @@ It needs an internet connection. Continue?" || exit 1
       restored=1
     else rm -rf "$work/app.app"; fi
   fi
+  if [[ $restored == 0 && $prepare == 1 && $fetch == 0 ]]; then fail "the installed engine cannot be updated: turn on the download from OldUnreal in Easy Setup."; fi
   if [[ $restored == 0 ]]; then
     # ---- the download
     dmg="$work/$OU_FILE"
@@ -131,6 +151,12 @@ It needs an internet connection. Continue?" || exit 1
   ditto "$ou/payload" "$A" || fail "cannot copy this app's files."
   xattr -dr com.apple.quarantine "$A" 2>/dev/null
   prog 74 "Signing the app (ad hoc, on this Mac)"
+  # our data files in Contents/MacOS have their signature in extended attributes, which a zip (RecompLauncher's download) does not
+  # keep: signed again where it is gone. The content stays as it is (final.sha)
+  while IFS= read -r f; do
+    [[ "$f" == ./Contents/MacOS/* && "$f" != ./Contents/MacOS/Launcher && -f "$A/$f" ]] || continue
+    codesign --verify "$A/$f" 2>/dev/null || codesign --force -s - "$A/$f" 2>/dev/null || fail "cannot sign ${f#./}."
+  done < "$ou/added.txt"
   while IFS=$'\t' read -r f d id; do
     [[ "$id" == - ]] && continue
     codesign --force -s - --identifier "$id" "$A/$f" 2>/dev/null || fail "cannot sign ${f#./}."
@@ -148,5 +174,6 @@ It needs an internet connection. Continue?" || exit 1
   prog 80 "The engine is ready"
   export OU_PROG_FROM=80
 fi
+[[ $prepare == 1 ]] && export OU_PROG_FROM=25
 [[ "${OU_SETUP_ONLY:-0}" == 1 ]] && { echo "$app"; exit 0; }
 exec "$app/Contents/MacOS/Launcher" --app-dir="$appdir" "$@"

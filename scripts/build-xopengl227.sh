@@ -10,6 +10,7 @@
 # that holds glm/; default the 469 SDK's External) and, for Linux, any SDL 3's (SDL3_INC=<folder that holds SDL3/>; default build/tools/sdl3/include).
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; platform="${PLATFORM:-linux-amd64}"
+. "$repo/scripts/lib-paths.sh"
 if [[ "$platform" == all ]]; then for p in linux-amd64 linux-arm64 linux-x86 windows-x86 windows-x64; do PLATFORM=$p "${BASH_SOURCE[0]}"; done; exit 0; fi
 tp="$repo/third_party/oldunreal-227k"; sdk="$tp/sdk"; lld="$repo/build/tools/lld"; glm="${GLM_INC:-$repo/build/tools/glm}"; [[ -f "$glm/glm/glm.hpp" ]] || glm="$repo/third_party/oldunreal-469e/sdk/External/glm"
 v=""; [[ "${PLAIN:-0}" == 1 ]] && v=-plain
@@ -22,7 +23,7 @@ if [[ "${EX:-0}" == 1 ]]; then
 fi
 if [[ "$platform" == macos ]]; then
   [[ "${EX:-0}" == 1 ]] || { echo "on macOS only the fork (EX=1): 227k's app has XOpenGLDrv built in" >&2; exit 2; }
-  [[ $(uname) == Darwin ]] || exec env MAC_ENV="EX=1" MAC_SYNC="build/tools/sdl3/include" "$repo/scripts/macos/remote.sh" scripts/build-xopengl227.sh
+  [[ $(uname) == Darwin ]] || exec env MAC_ENV="EX=1" MAC_SYNC="build/tools/sdl3/include build/tools/glm" "$repo/scripts/macos/remote.sh" scripts/build-xopengl227.sh
   src="$repo/build/macos/xopenglex/227/src"; out="$repo/build/macos/xopenglex/227"
 fi
 obj="$out/obj"; rm -rf "${src:?}" "${obj:?}"; mkdir -p "$(dirname "$src")" "$out" "$obj"; cp -r "$sdk/XOpenGLDrv" "$src"
@@ -43,7 +44,7 @@ case "$platform" in
     gcc="$(ls -d "$sr"/usr/lib/gcc/$g/* | sort -V | tail -1)"; sdl="${SDL3_INC:-$repo/build/tools/sdl3/include}"
     [[ -f "$sdl/SDL3/SDL.h" ]] || { echo "no SDL 3 headers in $sdl (SDL3_INC=<folder that holds SDL3/SDL.h>; any SDL 3 release's include folder)" >&2; exit 2; }
     cxx=(clang++ --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" "${arch[@]}" -include "$repo/src/native/common/NabGlibcCompat.h"
-         -std=gnu++17 -D__UNIX__=1 -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1
+         "${strip_paths[@]}" -std=gnu++17 -D__UNIX__=1 -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1
          -DRELEASE -D_RELEASE -DNDEBUG -DSDL3BUILD=1 -DUTGLR_UNREAL_227_BUILD -DUTGLR_USES_ALPHABLEND=1 -DOLDUNREAL_TEXTURE_COMPRESSION=0 -DGPackage=LocalPackageName$name -I"$src/Inc" -I"$src/Src" -I"$repo/src/native/common" "${exinc[@]/#/-I}" -I"$sdl"
          -I"$glm/glm" -I"$glm")
     for i in "${inc[@]}"; do cxx+=(-I"$sdk/$i/Inc"); done
@@ -64,7 +65,7 @@ case "$platform" in
     done
     srcs+=("$repo/tools/winstubs/core_inline_statics227.cpp")
     pids=(); for f in "${srcs[@]}"; do
-      clang-cl --target=$tgt /c /TP /std:c++17 /O2 $warch /GR /EHsc /MT -w -fms-compatibility-version=19.30 \
+      clang-cl --target=$tgt /c /TP /std:c++17 /O2 $warch /GR /EHsc /MT -w "${strip_paths_cl[@]}" -fms-compatibility-version=19.30 \
         /DWIN32 /D_WINDOWS /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH /DUNICODE /D_UNICODE /DNDEBUG /DRELEASE /D_RELEASE /DUSES_SSE_INTRINSICS=1 /DENGINE_ARCHITECTURE=$eng /DNO_APP_MALLOC \
         /DUTGLR_UNREAL_227_BUILD /DUTGLR_USES_ALPHABLEND=1 /DOLDUNREAL_TEXTURE_COMPRESSION=0 /D_CRT_SECURE_NO_WARNINGS=1 /D__XNAMATHVECTOR_INL__=1 /DWINDOWS_IGNORE_PACKING_MISMATCH=1 /D_ALLOW_KEYWORD_MACROS '/DXOPENGLDRV_API=__declspec(dllexport)' \
         /imsvc "$xw/crt/include" /imsvc "$xw/sdk/include/ucrt" /imsvc "$xw/sdk/include/um" /imsvc "$xw/sdk/include/shared" \

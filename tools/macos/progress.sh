@@ -11,10 +11,15 @@
 #                                until <pid> ends: the bar after the "== " lines the process writes to <log> (each line one step
 #                                of the given weights, in percent of this script's work), the status "<status>: <the line>"
 #   prog_done                    closes the window (before the engine starts, so it is not left over the game)
+# With OU_UI=launcher (RecompLauncher's setup step) the lines are its "progress <0-1> <text>" on stdout, and no window opens.
 # Under a test (UEM_TEST_INSERT, OU_NO_GUI) the lines go to stderr; UEM_TEST_NO_START=1 ends the script in prog_done.
 OU_PROG_FROM="${OU_PROG_FROM:-0}"; prog_on=0
 prog() {
   local p="$1" t="$2"
+  if [[ "${OU_UI:-}" == launcher ]]; then
+    [[ $p == -1 ]] || printf 'progress 0.%02d %s\n' $(( OU_PROG_FROM + p * (100 - OU_PROG_FROM) / 100 )) "$t"
+    return 0
+  fi
   if [[ -n "${UEM_TEST_INSERT:-}${OU_NO_GUI:-}" ]]; then echo "progress: $p $t" >&2; return 0; fi
   if [[ $prog_on == 0 ]]; then
     if { : >&3; } 2>/dev/null; then prog_on=1

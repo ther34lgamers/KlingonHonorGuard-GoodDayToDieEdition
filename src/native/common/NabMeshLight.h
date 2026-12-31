@@ -368,17 +368,19 @@ FNabMLColor FNabMLHook469::Light( void* Sample, DWORD Flags )
 }
 
 // Once Render is loaded (each host calls this from something that runs before or while meshes are drawn; cheap after the
-// first time). SettingsClass: the game's config class.
+// first time). A driver that lights meshes per pixel (EXPixelLight.h) hooks the same slot at its first frame and calls what it finds
+// there, so this has to come before that frame. SettingsClass: the game's config class.
 static void NabMeshLightInstall469( const TCHAR* SettingsClass )
 {
 	static UBOOL Done = 0; if( Done ) return;
 	void** Object; void* Real; INT Slot = 6;
 #if defined(_WIN32)
 	if( !GetModuleHandleA( "Render.dll" ) ) return;                        // no Render yet: later
-	Done = 1;
 	const FNabMLWinBuild* B = NULL; BYTE* Base = NabMLWinRender( 469, &B );
 	void** Manager = Base ? (void**)GetProcAddress( (HMODULE)Base, "?GLightManager@@3PAVFLightManagerBase@@A" ) : NULL;
-	if( !Base || !Manager || !*Manager ) { fprintf( stderr, "NabMeshLight: not a Render.dll this library knows: mesh lighting unchanged\n" ); return; }
+	if( Manager && !*Manager ) return;                                       // Render is not initialized yet: later
+	Done = 1;
+	if( !Base || !Manager ) { fprintf( stderr, "NabMeshLight: not a Render.dll this library knows: mesh lighting unchanged\n" ); return; }
 	Object = (void**)*Manager; Slot = B->Slot; Real = Base + B->Light;
 	if( *(void***)Object != (void**)(Base + B->VTable) ) { fprintf( stderr, "NabMeshLight: the light manager's vtable is not 469e's: mesh lighting unchanged\n" ); return; }
 	GML469First = Base + B->Static[0]; GML469Last = (BYTE**)(Base + B->Static[1]); GML469Diffuse = (FLOAT*)(Base + B->Static[2]);
@@ -386,7 +388,7 @@ static void NabMeshLightInstall469( const TCHAR* SettingsClass )
 	HMODULE Core = GetModuleHandleA( "Core.dll" ); GML469Editor = Core ? (UBOOL*)GetProcAddress( Core, "?GIsEditor@@3HA" ) : NULL;
 #else
 	void*** Manager = (void***)NabMLRenderSym( "GLightManager" );
-	if( !Manager ) return;                                                   // no Render.so yet (or a server): later
+	if( !Manager || !*Manager ) return;                                      // no Render yet (or a server; macOS always has the symbol): later
 	Done = 1;
 	Real = NabMLRenderSym( "_ZN13FLightManager5LightER12FTransSamplej" );
 	GML469First = (BYTE*)NabMLRenderSym( "_ZN13FLightManager10FirstLightE" );
@@ -395,7 +397,7 @@ static void NabMeshLightInstall469( const TCHAR* SettingsClass )
 	GML469Ambient = (FLOAT*)NabMLRenderSym( "_ZN13FLightManager13AmbientVectorE" );
 	GML469Actor = (BYTE**)NabMLRenderSym( "_ZN13FLightManager5ActorE" );
 	GML469Editor = (UBOOL*)dlsym( RTLD_DEFAULT, "GIsEditor" );
-	if( !*Manager || !Real || !GML469First || !GML469Last || !GML469Diffuse || !GML469Ambient || !GML469Actor )
+	if( !Real || !GML469First || !GML469Last || !GML469Diffuse || !GML469Ambient || !GML469Actor )
 		{ fprintf( stderr, "NabMeshLight: 469e's light manager not found: mesh lighting unchanged\n" ); return; }
 	Object = *Manager;
 #endif

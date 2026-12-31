@@ -10,7 +10,7 @@
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 b="$repo/packaging/nabgpudrv/build.sh"
-export NABGPU_SRC="$repo/src/native" NABGPU_OUT="$repo/build/nabgpudrv" LLD_DIR="${LLD_DIR:-$repo/build/tools/lld}"
+export NABGPU_ROOT="$repo" NABGPU_SRC="$repo/src/native" NABGPU_OUT="$repo/build/nabgpudrv" LLD_DIR="${LLD_DIR:-$repo/build/tools/lld}"
 case "${1:-all}" in
   harness) exec "$b" harness ;;
   android) exec "$b" android ;;

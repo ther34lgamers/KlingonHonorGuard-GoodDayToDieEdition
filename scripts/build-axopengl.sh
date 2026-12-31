@@ -10,6 +10,7 @@
 # takes it in place of libnabgpu.so.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; src="$repo/src/native"; outroot="$repo/build/axopengl"; lld="${LLD_DIR:-$repo/build/tools/lld}"
+. "$repo/scripts/lib-paths.sh"
 case "${1:-all}" in
   harness)
     out="$outroot/linux-amd64"; mkdir -p "$out"
@@ -21,7 +22,7 @@ case "${1:-all}" in
     case "$abi" in arm64-v8a) cxx=aarch64-linux-android29-clang++ ;; x86_64) cxx=x86_64-linux-android29-clang++ ;; *) echo "unknown ANDROID_ABI $abi (arm64-v8a, x86_64)" >&2; exit 2 ;; esac
     [[ -x "$tc/$cxx" ]] || { echo "no NDK toolchain in $ndk" >&2; exit 2; }
     out="$outroot/android-$abi"; mkdir -p "$out"
-    "$tc/$cxx" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_jni.cpp" \
+    "$tc/$cxx" "${strip_paths[@]}" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/AXOpenGLExec/AXOpenGLExec.cpp" "$src/AXOpenGLExec/axopengl_jni.cpp" \
       -o "$out/libaxopengl.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
     echo "built $out/libaxopengl.so"; exit 0 ;;
 esac
@@ -43,7 +44,7 @@ for e in "${engines[@]}"; do
       *) echo "unknown platform $p (linux-amd64, linux-arm64, all)" >&2; exit 2 ;;
     esac
     gcc="$(ls -d "$sr"/usr/lib/gcc/$t/* | sort -V | tail -1)"; out="$outroot/$e/$p"; mkdir -p "$out"
-    clang++ --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" "${arch[@]}" -include "$src/common/NabGlibcCompat.h" "${std[@]}" \
+    clang++ --target=$t --sysroot="$sr" --gcc-install-dir="$gcc" "${strip_paths[@]}" "${arch[@]}" -include "$src/common/NabGlibcCompat.h" "${std[@]}" \
       -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG \
       -DGPackage=LocalPackageNameAXOpenGLDrv -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$src/common" \
       -shared -pipe -fuse-ld=lld --ld-path="$lld/ld.lld" -static-libstdc++ -static-libgcc "$src"/AXOpenGLDrv/*.cpp -o "$out/AXOpenGLDrv.so" \

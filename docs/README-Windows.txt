@@ -13,7 +13,7 @@ Star Trek: The Next Generation: Klingon Honor Guard (MicroProse, 1998) on OldUnr
    Your game folder is only read. Later starts go straight into the game.
 
 Nothing else to install: the zip brings its own Python (Kit\python) and ffmpeg (Kit\ffmpeg).
-Materials (relief and reflections on walls, floors, characters and weapons, made from the original's textures at the first start; Audio/Video > MATERIALS switches them) come with the x64 package. The 32-bit one has none: SciPy, which makes them, has no 32-bit Windows build.
+Materials (relief and reflections on walls, floors, characters and weapons, made from the original's textures at the first start; Audio/Video > MATERIALS switches them) need nothing else installed.
 
   "Klingon Honor Guard.exe" --game-dir=D:\Games\KlingonHonorGuard     use that install
   "Klingon Honor Guard.exe" --remake-data                             build the game's part again
@@ -23,12 +23,14 @@ Settings are in @BIN@\KHG.ini and KHGUser.ini, saves in Save, the log beside the
 
 Music: the original's music was the CD's audio tracks (2 to 8), never part of the install. Rip them from your CD (any format, named by track number: "02 - ....ogg", "Track02.flac", ...) into the install's Music folder, or point KHG_MUSIC_DIR at their folder; the next start picks them up (converted to Ogg unless they're Ogg already). Without them the game plays without music.
 
+RecompLauncher can do all of this too: it asks for the same folder and downloads the same patch. Everything is then in recompdata\game in the launcher's folder for the game.
+
 Android: "Klingon Honor Guard Android Data.bat" builds the Android app's data folder from your install (Android\KlingonHonorGuard; --push copies it to a device over adb). See README-Android.txt.
 
 Audio/Video > MENU SIZE sets how large the menus are: AUTO, or 100% up to the largest the screen allows.
 Audio/Video > RENDERER: left and right choose, Enter twice restarts the game with it.
 The software renderer (SOFTWARE) is our port of the original Unreal one, used instead of 227's SoftDrv.dll, which shows no videos. It has no materials. SoftDrv-source.zip: its source and license (which asks for the source with every copy).
 
-Videos: Space or Enter skips a clip, Escape the rest of the sequence.@X86NOTE@
+Videos: Space or Enter skips a clip, Escape the rest of the sequence.
 
 By the real gamers. The port's tools and scripts. OldUnreal: the 227k engine (XOpenGLDrv built from its SDK source, materials left out of mirrors). pl_mpeg (Dominic Szablewski, MIT): the video decoder. Kit\ffmpeg: FFmpeg (LGPL 2.1) with libvorbis and libogg (BSD); its sources and build are in Kit\ffmpeg (BUILD.txt, source). Kit\python: the Python Software Foundation's embeddable Python.

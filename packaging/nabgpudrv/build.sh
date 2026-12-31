@@ -37,6 +37,7 @@
 #          XOpenGLDrv ones under the fork's name, the fork's settings first). The 227 build and Windows builds are made in the
 #          scripts/build-xopenglex.sh. The patched sources are OldUnreal's: their terms apply to the result.
 # NABGPU_SRC / NABGPU_OUT override the source folder (holding NabGpuDrv, NabGpuExec, common) and the output folder.
+# NABGPU_ROOT: the folder that becomes "." in the paths the binaries hold (__FILE__), default this one; the rest of the home folder is "home".
 #
 # Install (driver): copy NabGpuDrv.so next to the engine's binaries and select NabGpuDrv.NabGpuRenderDevice (GameRenderDevice in
 # [Engine.Engine]); the engine's environment needs NAB_GPU_SHM=<stream file>, the same path the executor is given.
@@ -44,6 +45,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 src="${NABGPU_SRC:-$here/src}"; outroot="${NABGPU_OUT:-$here/out}"
 what="${1:-}"; lld="${LLD_DIR:-}"
+strip_paths=(); [[ "${HOME:-/}" == / ]] || strip_paths+=("-ffile-prefix-map=${HOME%/}=home"); strip_paths+=("-ffile-prefix-map=${NABGPU_ROOT:-$here}=.")
 pkg=NabGpuDrv; exe=NabGpuExec; lib=nabgpu
 case "${VARIANT:-}" in "") ;; ax) pkg=AXOpenGLDrv; exe=AXOpenGLExec; lib=axopengl ;; *) echo "unknown VARIANT ${VARIANT} (ax)" >&2; exit 2 ;; esac
 case "$what" in
@@ -54,7 +56,7 @@ case "$what" in
     [[ -f "$sysdir/Core.so" && -f "$sysdir/Engine.so" ]] || { echo "no Core.so / Engine.so in $sysdir" >&2; exit 2; }
     grep -q "define ENGINE_VERSION $engine\b" "$sdk/Core/Inc/UnObjVer.h" || { echo "$sdk is not the $engine SDK (ENGINE=469|227)" >&2; exit 2; }
     out="$outroot/$engine/$platform"; mkdir -p "$out"
-    common=(-fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
+    common=("${strip_paths[@]}" -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1
             -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG -DGPackage=LocalPackageName$pkg -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$src/common")
     case "$engine" in
       469) common=(-std=gnu++14 -DMOD_BUILD=1 "${common[@]}") ;;
@@ -93,7 +95,7 @@ case "$what" in
     case "$abi" in arm64-v8a) cxx=aarch64-linux-android29-clang++ ;; x86_64) cxx=x86_64-linux-android29-clang++ ;; *) echo "unknown ANDROID_ABI $abi (arm64-v8a, x86_64)" >&2; exit 2 ;; esac
     [[ -x "$tc/$cxx" ]] || { echo "no NDK toolchain in $ndk" >&2; exit 2; }
     out="$outroot/android-$abi"; mkdir -p "$out"
-    "$tc/$cxx" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/$exe/$exe.cpp" "$src/$exe/${lib}_jni.cpp" \
+    "$tc/$cxx" "${strip_paths[@]}" -std=c++17 -O2 ${EXEC_DEFINES:-} -fPIC -shared -static-libstdc++ "$src/$exe/$exe.cpp" "$src/$exe/${lib}_jni.cpp" \
       -o "$out/lib$lib.so" -lEGL -lGLESv3 -landroid -llog -Wl,-z,max-page-size=16384
     echo "built $out/lib$lib.so" ;;
   xopenglex)
@@ -105,7 +107,7 @@ case "$what" in
     name=XOpenGLDrvEX; xs="$outroot/xopenglex/469/src-$platform"; out="$outroot/xopenglex/469/$platform"; obj="$out/obj"
     rm -rf "$xs" "$obj"; mkdir -p "$out" "$obj"; cp -r "$sdk/XOpenGLDrv" "$xs"
     python3 -I "$tools/patch_xopengl.py" --light-sets "$xs"; python3 -I "$tools/patch_xopenglex.py" 469 "$xs"
-    flags=(-std=gnu++14 -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG
+    flags=("${strip_paths[@]}" -std=gnu++14 -fPIC -O2 -fsigned-char -fno-strict-aliasing -w -DUNICODE=1 -D_UNICODE=1 -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG
            -DSDLBUILD=1 -DSDL2BUILD=1 -DSDL3BUILD=0 -DUTGLR_UT_BUILD -DUTGLR_USES_ALPHABLEND=1 -DOLDUNREAL_TEXTURE_COMPRESSION=1 -DGPackage=LocalPackageName$name
            -I"$xs/Inc" -I"$xs/Src" -I"$src/common" -I"$src/XOpenGLDrvEX" -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$sdk/Render/Inc" -I"$sdk/External/glm" -I"$sdk/External")
     case "$platform" in

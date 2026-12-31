@@ -14,7 +14,7 @@ sudo apt install python3-numpy python3-scipy python3-pil
 
 ## Making them
 
-The first start of the Windows x64 zip and of the Linux zips and AppImages makes them, along with the rest of the converted game, from your install: with the Python the Windows zip brings, or the system's on Linux (when it has NumPy, SciPy and Pillow; without them the game runs without materials). The Windows x86 zip makes none, as SciPy has no 32-bit Windows build. To remake only the materials:
+The first start of the Windows x64 zip and of the Linux zips and AppImages makes them, along with the rest of the converted game, from your install: with the Python the Windows zip brings, or the system's on Linux (when it has NumPy, SciPy and Pillow; without them the game runs without materials). To remake only the materials:
 
 ```
 python3 -I tools/make_game_data.py --install "<your Klingon Honor Guard folder>" --engine "<the unpacked zip's folder>" --materials

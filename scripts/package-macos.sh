@@ -5,7 +5,8 @@
 # there over SSH (scripts/macos/remote.sh, MAC_HOST) and the package comes back (docs/MACOS.md).
 #
 #   scripts/package-macos.sh <tag> [--no-build]
-#   -> build/macos/khg/release/<tag>/KlingonHonorGuard-<tag>-macos.dmg and its .sha256
+#   -> build/macos/khg/release/<tag>/KlingonHonorGuard-<tag>-macos.dmg and its .sha256, and KlingonHonorGuard-<tag>-macos-universal.zip:
+#      the same app with recomplauncher.json beside it, as RecompLauncher installs a Mac app
 #
 # The disk image holds README.txt, a link to Applications and "Klingon Honor Guard.app": 227k's app from OldUnreal's disk image
 # (third_party/oldunreal-227k/dl, scripts/fetch-deps.sh --macos; SHA-256 of the image and of its executable checked) with:
@@ -79,7 +80,7 @@ if [[ $(uname) != Darwin ]]; then
     [[ -f "$repo/build/dl/ffmpeg-windows/$f" || -x "$repo/build/macos/khg/ffmpeg/ffmpeg" ]] || { echo "no build/dl/ffmpeg-windows/$f (scripts/build-ffmpeg-macos.sh fetches it)" >&2; exit 2; }
   done
   commit="$(git -C "$repo" rev-parse --short HEAD)"; [[ -z "$(git -C "$repo" status --porcelain)" ]] || commit+="+changes"
-  exec env MAC_SYNC="${inputs[*]} build/tools/sdl3/include third_party/pl_mpeg build/dl/ffmpeg-windows" MAC_ENV="UEM_COMMIT=$commit" \
+  exec env MAC_SYNC="${inputs[*]} build/tools/sdl3/include build/tools/glm third_party/pl_mpeg build/dl/ffmpeg-windows" MAC_ENV="UEM_COMMIT=$commit" \
     "$repo/scripts/macos/remote.sh" scripts/package-macos.sh "$@"
 fi
 
@@ -191,7 +192,7 @@ Installation
      once; a newer version of this app adds its own files again without a new download.
   4. Then the app asks for your Klingon Honor Guard folder: the one with System, Maps, Textures, Sounds and
      Avi. It is not asked when that folder is beside the app, named "Klingon Honor Guard". The folder is only read.
-  4. The first start then makes the game's part from that folder, which takes a few minutes: the game's packages rebuilt for
+  5. The first start then makes the game's part from that folder, which takes a few minutes: the game's packages rebuilt for
      227k, the maps, textures and sounds, the videos converted (with the Python and ffmpeg inside the app; nothing else
      needs to be installed). A notification says when it is done.
 
@@ -212,7 +213,21 @@ EOF
 
 # OldUnreal's files out: the image carries the setup app, which makes this app at the first start (scripts/macos/package.sh)
 mac_ou_wrap "$app" "KHG Engine" "Unreal patch 227k_15"
+scripts/check-no-build-paths.sh "$top"
+# RecompLauncher's zip, before mac_dmg adds the link to Applications. Checked as the launcher gets it: unpacked without extended
+# attributes, the app verifies and its setup makes the engine in RECOMPLAUNCHER_DATA and nowhere else
+zip_out="$repo/$out/KlingonHonorGuard-$tag-macos-universal.zip"; rm -f "$zip_out"
+cp recomplauncher.json "$top/"; (cd "$top" && zip -qryX "$zip_out" "Klingon Honor Guard.app" README.txt recomplauncher.json); rm "$top/recomplauncher.json"
+z="$(mktemp -d)"; mkdir "$z/home"; (cd "$z" && unzip -q "$zip_out")
+codesign --verify --deep --strict "$z/Klingon Honor Guard.app"
+made="$(env -i HOME="$z/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin RECOMPLAUNCHER_DATA="$z/recompdata" OU_SETUP_ONLY=1 OU_LOCAL_DIR="$repo/$(dirname "$dmg")" \
+  /bin/bash "$z/Klingon Honor Guard.app/Contents/Resources/launch.sh" --prepare --fetch-oldunreal | tail -1)"
+[[ "$made" == "$z/recompdata/engine/Klingon Honor Guard.app" ]] && codesign --verify --deep --strict "$made" && [[ -z "$(ls -A "$z/home")" ]] ||
+  { echo "the setup from the zip failed: $made" >&2; rm -rf "$z"; exit 1; }
+rm -rf "$z"
 dmg_out="$out/KlingonHonorGuard-$tag-macos.dmg"
 mac_dmg "$top" "Klingon Honor Guard" "$dmg_out"
 rm -rf "$stage"   # (the image has it all)
+(cd "$out" && shasum -a 256 "$(basename "$zip_out")" > "$(basename "$zip_out").sha256")
+echo "built $zip_out ($(du -h "$zip_out" | cut -f1))"
 echo "built $repo/$dmg_out ($(du -h "$dmg_out" | cut -f1))"

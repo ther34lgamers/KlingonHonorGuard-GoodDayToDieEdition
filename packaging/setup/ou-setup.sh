@@ -24,9 +24,13 @@ OU_SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${APP_NAME:=Setup}"
 
 # ------------------------------------------------------------------ the display
+# OU_UI=launcher (RecompLauncher's setup step: AppRun --prepare): no window and no question, only lines "progress <0-1> <text>" on standard
+# output; the steps fill the part of the whole from OU_FROM to OU_TO (percent), and the number never goes back.
+OU_FROM=0; OU_TO=100
 OU_UI=none; OU_STEPS=0; OU_STEP=0; OU_STEP_TEXT=""; OU_LASTPCT=-1; OU_LASTLINE=""
 ou_interactive() { [[ -t 2 ]]; }
 ou_ui_open() {
+  if [[ "${OU_PLAIN:-0}" == 1 ]]; then OU_UI=launcher; OU_STEP=0; OU_LASTPCT=-1; return; fi
   OU_UI=none
   if [[ "${OU_NO_GUI:-0}" != 1 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1 && ! ou_interactive; then
     # zenity's --progress reads "NN" (percent) and "# text" lines from its standard input
@@ -37,12 +41,18 @@ ou_ui_open() {
   OU_STEP=0; OU_LASTPCT=-1
 }
 ou_ui_steps() { OU_STEPS="$1"; OU_STEP=0; }
+_ou_launcher() {   # <percent of the current step> <text>
+  local n=$((OU_STEPS > 0 ? OU_STEPS : 1)) p
+  p=$((OU_FROM * 100 + (OU_TO - OU_FROM) * ((OU_STEP > 0 ? OU_STEP - 1 : 0) * 100 + $1) / n))
+  printf 'progress %d.%04d %s\n' $((p / 10000)) $((p % 10000)) "$2"
+}
 _ou_label() { local l="$OU_STEP_TEXT"; [[ $OU_STEPS -gt 0 ]] && l="Step $OU_STEP of $OU_STEPS: $l"; printf '%s' "$l"; }
 ou_ui_step() {
   OU_STEP=$((OU_STEP + 1)); OU_STEP_TEXT="$1"; OU_LASTPCT=-1
   case "$OU_UI" in
     zenity) { echo "0"; echo "# $(_ou_label)"; } >&"$OU_FD" 2>/dev/null ;;
     tty) printf '\n%s\n' "$(_ou_label)" >&2 ;;
+    launcher) _ou_launcher 0 "$OU_STEP_TEXT" ;;
     *) echo "$(_ou_label)" >&2 ;;
   esac
 }
@@ -55,6 +65,7 @@ ou_ui_progress() {   # <percent> [detail]
       local n=$((pct * 30 / 100)) bar=""
       bar="$(printf '%*s' "$n" '' | tr ' ' '#')$(printf '%*s' $((30 - n)) '' | tr ' ' '.')"
       printf '\r  [%s] %3d%%  %s\033[K' "$bar" "$pct" "$detail" >&2 ;;
+    launcher) [[ $pct -ne $OU_LASTPCT ]] && _ou_launcher "$pct" "$OU_STEP_TEXT${detail:+: $detail}" ;;
     *) [[ $pct -ne $OU_LASTPCT && $((pct % 10)) -eq 0 ]] && echo "  $pct% $detail" >&2 ;;
   esac
   OU_LASTPCT=$pct
@@ -69,6 +80,7 @@ ou_ui_close() {
 # a message that must be seen: the window when there is one, else stderr
 ou_ui_error() {
   echo "$1" >&2
+  [[ "${OU_PLAIN:-0}" == 1 ]] && return 0
   ou_interactive && return 0
   if command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then zenity --error --title="$APP_NAME" --no-wrap --text="$1" 2>/dev/null
   elif command -v kdialog >/dev/null 2>&1; then kdialog --title "$APP_NAME" --error "$1" 2>/dev/null

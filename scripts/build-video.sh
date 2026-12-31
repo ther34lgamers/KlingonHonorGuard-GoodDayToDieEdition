@@ -13,8 +13,9 @@ repo="$GAME_FOLDER"; [[ "$(basename "$(dirname "$GAME_FOLDER")")" == games && -f
 tp="$repo/third_party/oldunreal-227k"; sdk="$tp/sdk"; plm="$repo/third_party/pl_mpeg"; src="$GAME_FOLDER/src/native/KhgVideo"
 [[ -f "$plm/pl_mpeg.h" ]] || { echo "no $plm/pl_mpeg.h (scripts/fetch-deps.sh --khg)" >&2; exit 2; }
 echo "3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9  $plm/pl_mpeg.h" | sha256sum -c --quiet - || { echo "pl_mpeg.h is not the pinned file" >&2; exit 2; }
+. "$repo/scripts/lib-paths.sh"
 lld="$repo/build/tools/lld"; [[ -x "$lld/ld.lld" ]] || lld=""
-flags=(-std=gnu++17 -D__UNIX__=1 -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1
+flags=("${strip_paths[@]}" -std=gnu++17 -D__UNIX__=1 -fPIC -O2 -fsigned-char -fno-strict-aliasing -ffp-contract=off -w -DUNICODE=1 -D_UNICODE=1
        -D_REENTRANT=1 -DHAVE_PRAGMA_PACK=1 -DRELEASE -D_RELEASE -DNDEBUG -DGPackage=LocalPackageNameKhgVideo
        -I"$sdk/Core/Inc" -I"$sdk/Engine/Inc" -I"$src" -I"$plm" -I"$repo/src/native/common")
 plats=("$@"); [[ ${#plats[@]} -gt 0 ]] || plats=(linux-amd64)
@@ -55,7 +56,7 @@ for p in "${plats[@]}"; do
         python3 -I "$repo/tools/pe_exports_def.py" "$sys/$lib.dll" "$obj/$lib.def" > /dev/null
         "$dlltool" -m $m -d "$obj/$lib.def" -l "$obj/$lib.lib"
       done
-      clang-cl --target=$tgt /c /TP /std:c++17 /O2 $warch /GR- /EHsc /MT -w -ffp-contract=off -fms-compatibility-version=19.30 \
+      clang-cl --target=$tgt /c /TP /std:c++17 /O2 $warch /GR- /EHsc /MT -w "${strip_paths_cl[@]}" -ffp-contract=off -fms-compatibility-version=19.30 \
         /DWIN32 /D_WINDOWS /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH /DUNICODE /D_UNICODE /DNDEBUG /DRELEASE /D_RELEASE /DUSES_SSE_INTRINSICS=1 /DENGINE_ARCHITECTURE=$eng \
         /DUTGLR_UNREAL_227_BUILD /D__XNAMATHVECTOR_INL__=1 /DWINDOWS_IGNORE_PACKING_MISMATCH=1 /D_ALLOW_KEYWORD_MACROS \
         /imsvc "$xw/crt/include" /imsvc "$xw/sdk/include/ucrt" /imsvc "$xw/sdk/include/um" /imsvc "$xw/sdk/include/shared" \

@@ -3,6 +3,8 @@
 # packages rebuilt for 227k, the maps, textures, sounds, the videos converted): Kit/games/khg/tools/make_game_data.py.
 #
 #   ./KlingonHonorGuard.sh [--game-dir=DIR] [--remake-data] [--renderer=soft|gl|xgl|xglex] [engine options, a map...]
+#   ./KlingonHonorGuard.sh --prepare          only make the game's part, without a window or a question, and stop (the setup step of
+#                                             RecompLauncher, through AppRun: "progress <0-1> <text>" lines)
 #
 # --renderer=soft: the original software renderer, ported to 227 for Linux (SoftDrv.so; 227 has none of its own there);
 # --renderer=xgl: XOpenGL, xglex: XOpenGL EX (XOpenGLDrvEX: XOpenGL with per-pixel lighting), gl: OpenGL where the package has it (ARM64, its default), else XOpenGL. The choice is kept in KHG.ini.
@@ -16,7 +18,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 cd "$here" || exit 1
 title="Klingon Honor Guard"
-say() { if [[ -t 1 ]]; then echo "$*"; elif command -v zenity >/dev/null; then zenity --info --title="$title" --text="$*" 2>/dev/null;
+prepare=0; for a in "$@"; do [[ "$a" == --prepare ]] && prepare=1; done
+say() { if [[ $prepare == 1 || -t 1 ]]; then echo "$*"; elif command -v zenity >/dev/null; then zenity --info --title="$title" --text="$*" 2>/dev/null;
         elif command -v kdialog >/dev/null; then kdialog --title "$title" --msgbox "$*"; else echo "$*"; fi; }
 fail() { say "$*"; exit 1; }
 
@@ -36,32 +39,57 @@ for a in "$@"; do
   case "$a" in
     --game-dir=*) gamedir="${a#--game-dir=}" ;;
     --remake-data) remake=1 ;;
+    --prepare) ;;
     --renderer=soft|--renderer=gl|--renderer=xgl|--renderer=xglex) renderer="${a#--renderer=}" ;;
     --renderer*) fail "$a: --renderer=soft (software), gl, xgl or xglex (OpenGL, XOpenGL, XOpenGL with per-pixel lighting)." ;;
     *) args+=("$a") ;;
   esac
 done
-is_install() { local s; s="$(find "$1" -maxdepth 1 -iname system -type d 2>/dev/null | head -1)"; [[ -n "$s" && -n "$(find "$s" -maxdepth 1 -iname klingons.u | head -1)" ]]; }
+is_install() { local s; s="$(find "$1/" -maxdepth 1 -iname system -type d 2>/dev/null | head -1)"; [[ -n "$s" && -n "$(find "$s/" -maxdepth 1 -iname klingons.u | head -1)" ]]; }
 [[ -z "$gamedir" && -f System/KHGInstall.txt ]] && gamedir="$(head -1 System/KHGInstall.txt)"
 [[ -z "$gamedir" ]] && is_install "$here/.." && gamedir="$(cd "$here/.." && pwd)"
-if [[ -z "$gamedir" ]] || ! is_install "$gamedir"; then
+stamp="$(cat KHGRelease.txt 2>/dev/null)"; made="$(cat System/KHGData.txt 2>/dev/null)"
+# RecompLauncher: what is made already starts without the install (the player may have deleted it)
+ready=0; [[ -n "${RECOMPLAUNCHER_DATA:-}" && $remake == 0 && -f System/Klingons.u && -n "$stamp" && "$made" == "$stamp /"* ]] && ready=1
+if [[ $prepare == 1 ]] && { [[ -z "$gamedir" ]] || ! is_install "$gamedir"; }; then
+  echo "wrong-input game That folder is not an installed $title (it needs System with Klingons.u, Maps, Textures, Sounds and Avi)."; exit 1
+fi
+if [[ $ready == 0 ]] && { [[ -z "$gamedir" ]] || ! is_install "$gamedir"; }; then
   msg="Choose your Klingon Honor Guard folder (the one with System, Maps, Textures, Sounds and Avi)."
   if [[ -t 0 ]]; then read -r -p "$msg Folder: " gamedir
   elif command -v zenity >/dev/null; then gamedir="$(zenity --file-selection --directory --title="$msg" 2>/dev/null)"
   elif command -v kdialog >/dev/null; then gamedir="$(kdialog --title "$title" --getexistingdirectory "$HOME")"
   fi
 fi
-[[ -n "$gamedir" ]] && is_install "$gamedir" || fail "No Klingon Honor Guard install found${gamedir:+ in $gamedir} (it needs System/Klingons.u, Maps, Textures, Sounds)."
-gamedir="$(cd "$gamedir" && pwd)"
+if [[ -n "$gamedir" ]] && is_install "$gamedir"; then gamedir="$(cd "$gamedir" && pwd)"; stamp="$stamp $gamedir"
+elif [[ $ready == 1 ]]; then gamedir=""; stamp="$made"
+else fail "No Klingon Honor Guard install found${gamedir:+ in $gamedir} (it needs System/Klingons.u, Maps, Textures, Sounds)."; fi
 
 # the game's part: made again when missing, made by another release, or from another install
-stamp="$(cat KHGRelease.txt 2>/dev/null) $gamedir"
 if [[ $remake == 1 || ! -f System/Klingons.u || ! -f System/KHGData.txt || "$(cat System/KHGData.txt)" != "$stamp" ]]; then
   command -v python3 >/dev/null || fail "The first start needs Python 3 (python3) to make the game's part from your install."
+  # (Easy Setup would call the game ready without its videos, and have nothing left to do once ffmpeg is there)
+  [[ $prepare == 0 ]] || command -v ffmpeg >/dev/null || fail "Setting the game up needs ffmpeg, for its briefing and cutscene videos: install it (for example: sudo apt install ffmpeg) and set the game up again."
   command -v ffmpeg >/dev/null || say "ffmpeg is not installed: the game runs, but without its briefing and cutscene videos. Install ffmpeg and start with --remake-data to add them."
   log="System/KHGData.log"
   run_kit() { python3 -I Kit/games/khg/tools/make_game_data.py --install "$gamedir" --engine "$here" --engine-bin "$bin" 2>&1; }
-  if [[ ! -t 1 ]] && command -v zenity >/dev/null; then
+  if [[ $prepare == 1 ]]; then
+    # a run that was canceled leaves the Kit's work folder and must never look finished: that goes first, and so does the stamp
+    rm -rf KhgBuild; rm -f System/KHGData.txt; : > "$log"
+    # each "== " line of the log is a step; the numbers are where it starts, by the steps' share of the time
+    run_kit > "$log" & pid=$!; at=(25 38 41 44 73 77 98); shown=0
+    while :; do
+      alive=1; kill -0 $pid 2>/dev/null || alive=0
+      mapfile -t steps < <(grep '^== ' "$log" 2>/dev/null)
+      while [[ $shown -lt ${#steps[@]} ]]; do
+        n=$shown; [[ $n -lt ${#at[@]} ]] || n=$((${#at[@]} - 1))
+        [[ "${steps[$shown]}" == "== done in "* ]] || echo "progress 0.${at[$n]} ${steps[$shown]#== }"; shown=$((shown + 1))
+      done
+      [[ $alive == 1 ]] || break
+      sleep 1
+    done
+    wait $pid || { grep -v '^== ' "$log" | tail -5; fail "Making the game's part failed: see $here/$log"; }
+  elif [[ ! -t 1 ]] && command -v zenity >/dev/null; then
     ( run_kit | tee "$log" | sed -u -n 's/^== \(.*\)/# \1/p' ) | zenity --progress --pulsate --auto-close --no-cancel --title="$title" \
       --text="Making the game's part from your install (once)..." 2>/dev/null
   else
@@ -71,9 +99,10 @@ if [[ $remake == 1 || ! -f System/Klingons.u || ! -f System/KHGData.txt || "$(ca
   [[ -f System/Klingons.u && -f System/KhgAVI.u ]] || fail "Making the game's part failed: see $here/$log"
   echo "$stamp" > System/KHGData.txt; echo "$gamedir" > System/KHGInstall.txt
 fi
+[[ $prepare == 1 ]] && { echo "progress 1 Ready to play"; exit 0; }
 # the CD music, at every start (rips added later are found; tracks already there are kept): KHG_MUSIC_DIR, the install's Music
 # folder, or Track02.ogg ... put in Music directly
-python3 -I Kit/games/khg/tools/make_game_data.py --install "$gamedir" --engine "$here" --engine-bin "$bin" --music >> System/KHGData.log 2>&1 || true
+[[ -z "$gamedir" ]] || python3 -I Kit/games/khg/tools/make_game_data.py --install "$gamedir" --engine "$here" --engine-bin "$bin" --music >> System/KHGData.log 2>&1 || true
 # the larger textures: ../HDTextures first in Paths (its packages, Klingons.u with the larger mesh skins among them, replace the game's
 # of the same name), last in LangPaths; the lines hd-install.sh writes
 if [[ -f "$bin/KHG.ini" ]]; then

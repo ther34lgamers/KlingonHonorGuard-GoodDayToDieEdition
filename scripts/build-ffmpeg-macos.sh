@@ -59,8 +59,10 @@ esac
 EOF
   chmod +x "$pfx/bin/pkg-config"
   echo "== $arch: ffmpeg"
-  conf=(--target-os=darwin --arch="$arch" --enable-cross-compile --cc="clang -arch $arch" --pkg-config="$pfx/bin/pkg-config"
-    --prefix="$pfx" --disable-shared --enable-static --disable-debug --disable-doc --disable-ffplay --disable-network
+  # Its configure line goes into the binaries (ffmpeg -version prints it): the libraries' folder relative to ffmpeg's own, where it is
+  # configured and made, and a --prefix that is no folder of this machine (nothing is installed there)
+  conf=(--target-os=darwin --arch="$arch" --enable-cross-compile --cc="clang -arch $arch" --pkg-config=../prefix/bin/pkg-config
+    --prefix=/ffmpeg --disable-shared --enable-static --disable-debug --disable-doc --disable-ffplay --disable-network
     --disable-autodetect --disable-everything
     --enable-protocol=file,pipe,fd
     --enable-demuxer=avi,ogg,wav,flac,mp3,mpegps,rawvideo,pcm_s16le
@@ -69,7 +71,7 @@ EOF
     --enable-muxer=mpeg1system,mpeg1video,ogg,rawvideo,null
     --enable-parser=mpegvideo,vorbis,flac,mpegaudio
     --enable-filter=scale,format,aformat,aresample,fps,null,anull,setpts,asetpts,trim,atrim,copy,anullsink,nullsink
-    --enable-libvorbis --extra-cflags="-mmacosx-version-min=$min -I$pfx/include" --extra-ldflags="-mmacosx-version-min=$min -L$pfx/lib")
+    --enable-libvorbis --extra-cflags="-mmacosx-version-min=$min -I../prefix/include" --extra-ldflags="-mmacosx-version-min=$min -L../prefix/lib")
   [[ $arch == x86_64 ]] && conf+=(--disable-x86asm)
   ( cd "$work/ffmpeg-8.0.1" && ./configure "${conf[@]}" > "$work/configure.log" &&
     make -s -j"$jobs" ffmpeg ffprobe > "$work/make.log" 2>&1 ) || { echo "ffmpeg build failed: see $work/configure.log, make.log, ffmpeg-8.0.1/ffbuild/config.log" >&2; exit 1; }
@@ -87,7 +89,7 @@ cp "$dl/ffmpeg-8.0.1.tar.xz" "$dl/libogg-1.3.6.tar.xz" "$dl/libvorbis-1.3.7.tar.
   echo "$(clang --version | head -1). The sources are in source/ (as published by ffmpeg.org and xiph.org). For each architecture:"
   echo "libvorbis's configure without -force_cpusubtype_ALL (sed 's/ -force_cpusubtype_ALL//g': Apple's linker no longer takes it)."
   echo "libogg and libvorbis: ./configure --host=<arch>-apple-darwin --disable-shared --enable-static CFLAGS=\"-arch <arch> -mmacosx-version-min=$min -O2\"."
-  echo "FFmpeg: ./configure ${conf[*]}" | sed "s|$pfx|<prefix>|g; s|x86_64|<arch>|g"
+  echo "FFmpeg: ./configure ${conf[*]}" | sed "s|\.\./prefix|<prefix>|g; s|x86_64|<arch>|g"
   echo "(x86_64 adds --disable-x86asm) then make ffmpeg ffprobe; the two architectures joined with lipo -create." ; } > "$top/BUILD.txt"
 rm -rf "$base"
 lipo -archs "$top/ffmpeg"; ls -la "$top" | awk '$5 > 0 {print $5, $9}'

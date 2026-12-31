@@ -1,16 +1,18 @@
 # Klingon Honor Guard - Release #5 of the EpicFail Collection
 
-Star Trek: The Next Generation: Klingon Honor Guard (MicroProse, 1998) on OldUnreal's 227k engine, for Windows (x86, x64), Linux (x86, x86-64, ARM64), macOS and Android. The first start rebuilds the original's scripts for 227k and converts its maps, textures, sounds and videos, all from your own installed copy. By the real gamers.
+Star Trek: The Next Generation: Klingon Honor Guard (MicroProse, 1998) on OldUnreal's 227k engine, for Windows (x64), Linux (x86, x86-64, ARM64), macOS and Android. The first start rebuilds the original's scripts for 227k and converts its maps, textures, sounds and videos, all from your own installed copy. By the real gamers.
 
-You need your own copy of Klingon Honor Guard, installed from its CDs and patched to v1.1 (the patch is on the first CD). Nothing of the original is in this repository or in any download, and nothing of OldUnreal's either: they don't allow redistributing their patch, so the first start downloads it straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once.
+You need your own copy of Klingon Honor Guard, installed from its CDs and patched to v1.1 (the patch is on the first CD). Nothing of the original is in this repository or in any download. The desktop downloads hold nothing of OldUnreal's either: they don't allow redistributing their patch, so the first start downloads it straight from OldUnreal's GitHub page, checks it against a pinned SHA-256 and sets it up. That needs an internet connection, once. Only the Android app carries the engine, since the port can't run there any other way at present.
+
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 ## Downloads
 
 On the Releases page; `RELEASE_NOTES.md` has the notes of the latest release.
 
-* **Windows:** `KlingonHonorGuard-<version>-windows-x64.zip` (64-bit Windows; with materials) or `-windows-x86.zip` (32-bit, without materials)
+* **Windows:** `KlingonHonorGuard-<version>-windows-x64.zip` (64-bit Windows)
 * **Linux:** `KlingonHonorGuard-<version>-linux-x64.zip`, `-linux-arm64.zip` or `-linux-x86.zip`, or the same as `.AppImage`
-* **macOS:** `KlingonHonorGuard-<version>-macos.dmg` (Apple silicon and Intel)
+* **macOS:** `KlingonHonorGuard-<version>-macos.dmg` (Apple silicon and Intel); `-macos-universal.zip` is the same app for RecompLauncher
 * **Android:** `KlingonHonorGuard-<version>-android-arm64-x86_64.apk` (64-bit ARM, and Intel or AMD Chromebooks)
 
 ## What it adds
@@ -46,6 +48,12 @@ The first start downloads OldUnreal's 227k_15 patch for macOS (about 153 MB), bu
 ### Android
 
 Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers. The app needs a data folder made on a PC from your install: run `KlingonHonorGuard-Android-Data.sh` from the Linux zip (or `Klingon Honor Guard Android Data.bat` from the Windows one); `--push` copies the folder to a connected device (by default `/sdcard/KlingonHonorGuard`). Then install the APK, start the app and point it at the folder (**Choose folder...**; it asks for "All files access" so it can read it).
+
+### RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com) can set the game up on Windows, Linux and macOS (`recomplauncher.json` in the packages). It asks for your Klingon Honor Guard folder, which is only read, and for a tick to download OldUnreal's 227k_15 patch under [OldUnreal's license](https://github.com/OldUnreal/Unreal-testing/blob/master/LICENSE.md). The patch is required: only OldUnreal may distribute it, so it comes straight from their GitHub page and is checked against the same pinned SHA-256. The game's data is then built as at a first start; on Linux that needs the packages named above. The game, its settings, saves and logs are in `recompdata/game` inside the launcher's folder for the game, and the saved games can go into the launcher's cloud saves.
+
+RecompLauncher on Android can keep the app's saved games in its cloud saves too, wherever your data folder is; no other app can ask for them. Phone and computer keep separate copies.
 
 ### Updating
 

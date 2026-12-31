@@ -5,14 +5,14 @@
 # the player's own Klingon Honor Guard folder (a folder browser) and makes the game's part from it (Kit/games/khg/tools/make_game_data.py).
 #
 #   scripts/package-release.sh <tag> [platform...]
-#     platforms: linux-x64 linux-arm64 linux-x86 windows-x86 windows-x64 (default: all five)
+#     platforms: linux-x64 linux-arm64 linux-x86 windows-x64 (default: all four)
 #   -> build/release/KlingonHonorGuard-<tag>-<platform>.zip, and for Linux also .AppImage
 #
 # What a zip holds (our files; scripts/check-no-oldunreal.sh stops the build if one is an OldUnreal file):
 #   Linux: KlingonHonorGuard/{KlingonHonorGuard.sh, "Klingon Honor Guard.desktop", README.txt, app/} (scripts/make-linux-package.sh; app/ is
 #     AppRun, the setup library and game/ = the payload below; the AppImage is app/ in one file)
 #   Windows: KlingonHonorGuard/{"Klingon Honor Guard.exe" (src/desktop/windows/launcher.c + packaging/setup/ousetup.c: the setup
-#     and the start), payload/, Kit/, the .bat for the Android data folder, README.txt}; the setup unpacks 227k beside the .exe
+#     and the start), payload/, Kit/, the .bat for the Android data folder, README.txt, recomplauncher.json}; the setup unpacks 227k beside the .exe
 #   the payload (laid over 227k's files):
 #     System/KhgVideo.u (the video player's script), XOpenGLDrvEX.int
 #     <engine folder>/KhgVideo.so|dll (scripts/build-video.sh), XOpenGLDrv.* (227k's SDK source, no materials in mirrors:
@@ -24,7 +24,7 @@
 #   Kit/ (Windows: beside the .exe; Linux: in the payload): make_game_data.py and what it runs (repository layout: tools/,
 #     tools, the hand edits and added classes of src/scripts/klingons-on-227k; the game's own script text is exported
 #     from the player's install, not carried), ou_patch.py (what the setup changes of 227k's files). Windows: Kit\python (python.org's
-#     embeddable Python 3.14.4, win32 or amd64) and Kit\ffmpeg (scripts/build-ffmpeg-windows.sh: LGPL, with its source tarballs)
+#     embeddable Python 3.14.4, amd64) and Kit\ffmpeg (scripts/build-ffmpeg-windows.sh: LGPL, with its source tarballs)
 # What the setup changes of OldUnreal's files, on the player's PC: OpenGLDrv out (Linux ARM64 keeps it), SystemLocalized's font name
 # (UnrealShare.WhiteFont -> Engine.MedFont), Linux x64/ARM64: the 32-bit engine out of System, Windows x64: System keeps the packages only.
 # Needs: third_party/oldunreal-227k (only to check that no file of it is in the zips and our modules' glibc against its engine),
@@ -34,7 +34,7 @@ set -euo pipefail
 GAME_FOLDER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$GAME_FOLDER"; [[ "$(basename "$(dirname "$GAME_FOLDER")")" == games && -f "$GAME_FOLDER/../../tools/uepkg.py" ]] && repo="$(cd "$GAME_FOLDER/../.." && pwd)"
 tag="${1:?usage: $0 <tag> [platform...]}"; shift
-plats=("$@"); [[ ${#plats[@]} -gt 0 ]] || plats=(linux-x64 linux-arm64 linux-x86 windows-x86 windows-x64)
+plats=("$@"); [[ ${#plats[@]} -gt 0 ]] || plats=(linux-x64 linux-arm64 linux-x86 windows-x64)
 game="${KHG_GAME_DIR:-$HOME/Games/KlingonHonorGuard}"; pl="$repo/third_party/oldunreal-227k/patch-linux"
 rel="$repo/build/release"; mkdir -p "$rel"
 commit="$(git -C "$repo" rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -54,8 +54,7 @@ for p in "${plats[@]}"; do [[ $p == linux-* ]] && { "$repo/scripts/build-dpad.sh
 # Windows: the embeddable Python (python.org; the sums are python.org's) and ffmpeg (built here, LGPL)
 dl="$repo/build/dl/khg-windows"; mkdir -p "$dl"
 for p in "${plats[@]}"; do
-  case "$p" in windows-x86) pyz="python-3.14.4-embed-win32.zip 30e96fbe2a92c24296dd76201dbf793fb877721060e8348b9b647aebf4306850"; fa=x86 ;;
-               windows-x64) pyz="python-3.14.4-embed-amd64.zip cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9"; fa=x64 ;;
+  case "$p" in windows-x64) pyz="python-3.14.4-embed-amd64.zip cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9"; fa=x64 ;;
                *) continue ;; esac
   read -r f sum <<< "$pyz"
   [[ -f "$dl/$f" ]] || { curl -sSfL -o "$dl/$f.part" "https://www.python.org/ftp/python/3.14.4/$f"; mv "$dl/$f.part" "$dl/$f"; }
@@ -63,7 +62,7 @@ for p in "${plats[@]}"; do
   [[ -f "$repo/build/khg/ffmpeg/windows-$fa/ffmpeg.exe" ]] || "$GAME_FOLDER/scripts/build-ffmpeg-windows.sh" "$fa" | tail -1
 done
 # windows-x64: NumPy, SciPy and Pillow for the materials step (python.org's cp314 win_amd64 wheels, the ones Unreal Gold's materials
-# tools pin); SciPy has no 32-bit Windows wheels, so the windows-x86 zip leaves the materials out
+# tools pin)
 wheels=(
   "https://files.pythonhosted.org/packages/cp314/n/numpy/numpy-2.3.5-cp314-cp314-win_amd64.whl e6a0bc88393d65807d751a614207b7129a310ca4fe76a74e5c7da5fa5671417e"
   "https://files.pythonhosted.org/packages/cp314/s/scipy/scipy-1.16.3-cp314-cp314-win_amd64.whl e5d42a9472e7579e473879a1990327830493a7047506d58d73fc429b84c1d49d"
@@ -91,15 +90,15 @@ if [[ ! -f "$icon" ]]; then
     "$ic" "$(find "$game/System" -maxdepth 1 -iname khg.exe | head -1)" "$icon"
 fi
 # the Windows launcher (the setup library of packaging/setup and the start): clang-cl + lld-link + the xwin CRT/SDK, 32-bit, one per engine
-winlauncher() {   # <windows-x86|windows-x64> <out exe>
-  local xw="${XWIN_DIR:-$repo/build/tools/xwin-splat}" gen="$stage/launcher-gen" def="" o s
-  [[ $1 == windows-x64 ]] && def="/DKHG_X64"
+winlauncher() {   # windows-x64 <out exe>
+  local xw="${XWIN_DIR:-$repo/build/tools/xwin-splat}" gen="$stage/launcher-gen" def="/DKHG_X64" o s
   command -v clang-cl >/dev/null || export PATH="$repo/build/tools/clang-cl-bin:$PATH"
   rm -rf "$gen"; mkdir -p "$gen"; python3 -I "$repo/packaging/setup/gen-manifest-h.py" "$repo/packaging/setup/oldunreal.manifest" "$gen/ou-manifest.h"
+  . "$repo/scripts/lib-paths.sh"
   local inc=(/imsvc "$xw/crt/include" /imsvc "$xw/sdk/include/ucrt" /imsvc "$xw/sdk/include/um" /imsvc "$xw/sdk/include/shared")
   for o in launcher ousetup; do
     s="$GAME_FOLDER/src/desktop/windows/launcher.c"; [[ $o == ousetup ]] && s="$repo/packaging/setup/ousetup.c"
-    clang-cl --target=i686-pc-windows-msvc /c /TC /O1 /MT /W3 /DWIN32 $def "/DPORT_ID=L\"$tag $commit\"" \
+    clang-cl --target=i686-pc-windows-msvc /c /TC /O1 /MT /W3 "${strip_paths_cl[@]}" /DWIN32 $def "/DPORT_ID=L\"$tag $commit\"" \
       /I"$repo/packaging/setup" /I"$gen" "${inc[@]}" "/Fo$gen/$o.obj" "$s" 2>&1 | grep -E "error" || true
   done
   "$repo/build/tools/lld/lld-link" /nologo /machine:x86 /subsystem:windows "/out:$2" /libpath:"$xw/crt/lib/x86" /libpath:"$xw/sdk/lib/ucrt/x86" \
@@ -112,9 +111,8 @@ for p in "${plats[@]}"; do
     linux-x64) bin=System64; mod=linux-amd64; arch=amd64 ;;
     linux-arm64) bin=SystemARM64; mod=linux-arm64; arch=arm64 ;;
     linux-x86) bin=System; mod=linux-x86; arch=x86 ;;
-    windows-x86) bin=System; mod=windows-x86 ;;
     windows-x64) bin=System64; mod=windows-x64 ;;
-    *) echo "unknown platform $p (linux-x64, linux-arm64, linux-x86, windows-x86, windows-x64)" >&2; exit 2 ;;
+    *) echo "unknown platform $p (linux-x64, linux-arm64, linux-x86, windows-x64)" >&2; exit 2 ;;
   esac
   stage="$repo/build/khg/stage/$p"; top="$stage/KlingonHonorGuard"; rm -rf "${stage:?}"
   pay="$stage/payload"; mkdir -p "$pay/System" "$pay/$bin" "$top"          # our files only
@@ -153,19 +151,17 @@ for p in "${plats[@]}"; do
     cp "$GAME_FOLDER/src/desktop/windows/launch_windows.py" "$kit/games/khg/tools/"
     sed 's/\r*$/\r/' "$GAME_FOLDER/src/desktop/windows/Klingon Honor Guard Android Data.bat" > "$top/Klingon Honor Guard Android Data.bat"
     sed 's/\r*$/\r/' "$GAME_FOLDER/docs/README-Android.txt" > "$top/README-Android.txt"
-    mkdir -p "$kit/python"; ( cd "$kit/python" && unzip -q "$dl/python-3.14.4-embed-$( [[ $p == windows-x86 ]] && echo win32 || echo amd64).zip" )
-    cp -a "$repo/build/khg/ffmpeg/$( [[ $p == windows-x86 ]] && echo windows-x86 || echo windows-x64)" "$kit/ffmpeg"
-    if [[ $p == windows-x64 ]]; then                  # the materials' libraries in the embeddable Python
-      sp="$kit/python/Lib/site-packages"; mkdir -p "$sp"
-      for w in "${wheels[@]}"; do read -r url sum <<< "$w"; ( cd "$sp" && unzip -q -o "$dl/$(basename "$url")" ); done
-      printf 'python314.zip\r\n.\r\nLib\\site-packages\r\n' > "$(ls "$kit/python"/python*._pth)"
-    fi
-    if [[ $p == windows-x86 ]]; then arch="(32-bit x86)"; x86note=$'\n\nOn 64-bit Windows the windows-x64 zip is the better choice: the same game with the 64-bit engine.'
-    else arch="(x64; Windows on ARM runs it under its x64 emulation)"; x86note=""; fi
-    python3 -I - "$GAME_FOLDER/docs/README-Windows.txt" "$top/README.txt" "$arch" "$bin" "$x86note" <<'PYEOF'
+    mkdir -p "$kit/python"; ( cd "$kit/python" && unzip -q "$dl/python-3.14.4-embed-amd64.zip" )
+    cp -a "$repo/build/khg/ffmpeg/windows-x64" "$kit/ffmpeg"
+    # the materials' libraries in the embeddable Python
+    sp="$kit/python/Lib/site-packages"; mkdir -p "$sp"
+    for w in "${wheels[@]}"; do read -r url sum <<< "$w"; ( cd "$sp" && unzip -q -o "$dl/$(basename "$url")" ); done
+    printf 'python314.zip\r\n.\r\nLib\\site-packages\r\n' > "$(ls "$kit/python"/python*._pth)"
+    arch="(x64; Windows on ARM runs it under its x64 emulation)"
+    python3 -I - "$GAME_FOLDER/docs/README-Windows.txt" "$top/README.txt" "$arch" "$bin" <<'PYEOF'
 import sys
-src, out, arch, b, note = sys.argv[1:6]
-t = open(src, encoding="utf-8").read().replace("@ARCH@", arch).replace("@BIN@", b).replace("@X86NOTE@", note)
+src, out, arch, b = sys.argv[1:5]
+t = open(src, encoding="utf-8").read().replace("@ARCH@", arch).replace("@BIN@", b)
 open(out, "w", encoding="utf-8", newline="\r\n").write(t)
 PYEOF
     sed 's/$/\r/' "$repo/LICENSE" > "$pay/KlingonHonorGuard-LICENSE.txt"
@@ -182,10 +178,17 @@ PYEOF
     "$repo/scripts/make-linux-package.sh" --game khg --arch "$arch" --payload "$pay" --top KlingonHonorGuard --start KlingonHonorGuard.sh \
       --desktop "Klingon Honor Guard.desktop" --id "$tag $commit" --out "$zip" --readme "$top/README.txt"
     echo "$zip ($(du -h "$zip" | cut -f1))"
+    "$repo/scripts/check-no-build-paths.sh" "$zip"
     "$repo/scripts/make-appimage.sh" "$zip" | tail -1
+    # RecompLauncher reads the file from the image's top folder: a release without it would lose its players' setup and cloud saves
+    case "$p" in linux-x64) rt=x86_64 ;; linux-arm64) rt=aarch64 ;; linux-x86) rt=i686 ;; esac
+    unsquashfs -o "$(stat -c %s "$repo/build/tools/appimage-runtime/runtime-$rt")" -cat "${zip%.zip}.AppImage" recomplauncher.json 2>/dev/null | cmp -s - "$repo/recomplauncher.json" ||
+      { echo "the AppImage has no recomplauncher.json, or another one" >&2; exit 1; }
   else
     winlauncher "$p" "$top/Klingon Honor Guard.exe"
     mv "$pay" "$top/payload"
+    cp "$repo/recomplauncher.json" "$top/"      # RecompLauncher's Easy Setup, settings and cloud saves
+    "$repo/scripts/check-no-build-paths.sh" "$top"
     ( cd "$stage" && zip -X -y -q -r -9 "$zip" KlingonHonorGuard )
     echo "$zip ($(du -h "$zip" | cut -f1))"
   fi

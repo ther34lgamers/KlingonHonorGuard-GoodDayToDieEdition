@@ -2,7 +2,7 @@
 # Build everything a Klingon Honor Guard release holds, from a clean clone, in one command (BUILD.md has the details):
 #   scripts/build-release.sh <tag> [--code N] [--desktop] [--android] [--macos] [--game-dir DIR]
 #                            [--accept-microsoft-license] [--accept-android-sdk-license] [--no-fetch] [--any-tag]
-# -> build/release/KlingonHonorGuard-<tag>-{windows-x86,windows-x64,linux-x86,linux-x64,linux-arm64}.zip, the three Linux AppImages and
+# -> build/release/KlingonHonorGuard-<tag>-{windows-x64,linux-x86,linux-x64,linux-arm64}.zip, the three Linux AppImages and
 #    KlingonHonorGuard-<tag>-android-arm64-x86_64.apk. The zips carry the materials generator (Kit/) and the Windows zips Python with it.
 # --game-dir: your Klingon Honor Guard install, patched to v1.1 (default ~/Games/KlingonHonorGuard, or KHG_GAME_DIR): System, Maps,
 #   Textures, Sounds, Music, Avi. The build reads it for the game's icon, the video player's script package and, for the app, the list of
@@ -27,7 +27,7 @@ if [[ $do_fetch == 1 ]]; then
 fi
 if [[ $want_desktop == 1 ]]; then
   step "desktop zips and AppImages (the materials generator is in their Kit)"
-  plats=(windows-x86 windows-x64 linux-x86 linux-x64 linux-arm64)
+  plats=(windows-x64 linux-x86 linux-x64 linux-arm64)
   [[ -n "$ms" ]] || { echo "no --accept-microsoft-license: the Windows zips are left out" >&2; plats=(linux-x86 linux-x64 linux-arm64); }
   scripts/package-release.sh "$tag" "${plats[@]}"
 fi

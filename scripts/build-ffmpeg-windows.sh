@@ -44,8 +44,10 @@ for arch in "${archs[@]}"; do
   ( cd "$work/libvorbis-1.3.7" && PKG_CONFIG_PATH="$pfx/lib/pkgconfig" PKG_CONFIG_LIBDIR="$pfx/lib/pkgconfig" ./configure -q --host="$host" --prefix="$pfx" --disable-shared --enable-static --disable-docs \
       --disable-examples --disable-oggtest --with-ogg="$pfx" CFLAGS="-O2" > /dev/null && make -s -j"$jobs" > /dev/null && make -s install > /dev/null )
   echo "== $arch: ffmpeg"
+  # Its configure line goes into the binaries (ffmpeg -version prints it): the libraries' folder relative to ffmpeg's own, where it is
+  # configured and made, and a --prefix that is no folder of this machine (nothing is installed there)
   conf=(--target-os=mingw32 --arch="$farch" --cross-prefix="$host-" --enable-cross-compile --pkg-config=pkg-config
-    --prefix="$pfx" --disable-shared --enable-static --disable-debug --disable-doc --disable-ffplay --disable-network
+    --prefix=/ffmpeg --disable-shared --enable-static --disable-debug --disable-doc --disable-ffplay --disable-network
     --disable-autodetect --enable-w32threads --disable-everything
     --enable-protocol=file,pipe
     --enable-demuxer=avi,ogg,wav,flac,mp3,mpegps,rawvideo
@@ -54,7 +56,7 @@ for arch in "${archs[@]}"; do
     --enable-muxer=mpeg1system,mpeg1video,ogg,rawvideo,null
     --enable-parser=mpegvideo,vorbis,flac,mpegaudio
     --enable-filter=scale,format,aformat,aresample,fps,null,anull,setpts,asetpts,trim,atrim,copy,anullsink,nullsink
-    --enable-libvorbis --extra-cflags="-I$pfx/include" --extra-ldflags="-L$pfx/lib -static" --pkg-config-flags=--static)
+    --enable-libvorbis --extra-cflags="-I../prefix/include" --extra-ldflags="-L../prefix/lib -static" --pkg-config-flags=--static)
   ( cd "$work/ffmpeg-8.0.1" && PKG_CONFIG_PATH="$pfx/lib/pkgconfig" PKG_CONFIG_LIBDIR="$pfx/lib/pkgconfig" ./configure "${conf[@]}" > "$work/configure.log" &&
     make -s -j"$jobs" ffmpeg.exe ffprobe.exe > "$work/make.log" 2>&1 ) || { echo "ffmpeg build failed: see $work/configure.log, make.log, ffmpeg-8.0.1/ffbuild/config.log" >&2; exit 1; }
   "$host-strip" -o "$out/ffmpeg.exe" "$work/ffmpeg-8.0.1/ffmpeg.exe"
@@ -64,7 +66,7 @@ for arch in "${archs[@]}"; do
   { echo "ffmpeg.exe and ffprobe.exe: FFmpeg 8.0.1 (LGPL 2.1 or later) with libvorbis 1.3.7 and libogg 1.3.6 (BSD), built for"
     echo "Windows $arch by scripts/build-ffmpeg-windows.sh with mingw-w64 ($("$host-gcc" -dumpversion))."
     echo "The sources are in source/ (as published by ffmpeg.org and xiph.org). libogg and libvorbis: ./configure --host=$host"
-    echo "--disable-shared --enable-static. FFmpeg: ./configure ${conf[*]}" | sed "s|$pfx|<prefix>|g"
+    echo "--disable-shared --enable-static. FFmpeg: ./configure ${conf[*]}" | sed "s|\.\./prefix|<prefix>|g"
     echo "then make ffmpeg.exe ffprobe.exe." ; } | sed 's/$/\r/' > "$out/BUILD.txt"
   file "$out/ffmpeg.exe" | cut -d: -f2; ls -la "$out" | awk '{print $5, $9}' | command grep exe
 done

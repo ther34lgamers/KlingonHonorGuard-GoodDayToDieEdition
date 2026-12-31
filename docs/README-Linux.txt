@@ -32,6 +32,8 @@ Videos: Space or Enter skips a clip, Escape the rest of the sequence.
 
 The 32-bit package on a 64-bit PC needs the 32-bit X11 and OpenGL libraries. Without libXi the mouse may not turn the view (Debian, Ubuntu: libxi6:i386 libxrandr2:i386 libxcursor1:i386 libgl1:i386); the x64 package uses the usual 64-bit ones.
 
+RecompLauncher can do all of this too: it asks for the same folder and downloads the same patch. Everything is then in recompdata/game in the launcher's folder for the game.
+
 Android: ./KlingonHonorGuard-Android-Data.sh builds the Android app's data folder from your install (Android/KlingonHonorGuard; --push copies it to a device over adb). See README-Android.txt.
 
 By the real gamers. The port's tools and scripts. OldUnreal: the 227k engine (XOpenGLDrv built from its SDK source, materials left out of mirrors). pl_mpeg (Dominic Szablewski, MIT): the video decoder.

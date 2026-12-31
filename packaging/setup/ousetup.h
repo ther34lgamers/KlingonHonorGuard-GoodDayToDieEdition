@@ -37,7 +37,19 @@ void OuUiStep(const WCHAR* Text);             /* begins the next step; progress 
 void OuUiProgress(int Percent, const WCHAR* Detail);    /* 0..100, or -1 for "working" (marquee); Detail may be NULL */
 void OuUiClose(void);
 void OuUiPump(void);                          /* lets the window repaint and answer; the library calls it while it works */
-BOOL OuCancelled(void);                       /* the player pressed Cancel: every long call returns FALSE soon after */
+BOOL OuCanceled(void);                       /* the player pressed Cancel: every long call returns FALSE soon after */
+
+/* ---- the setup step of RecompLauncher (recomplauncher.json: --prepare): no window and no question. The steps become lines "progress <0-1>
+ * <text>" on standard output, messages plain lines. Fetch: the player agreed to the download from OldUnreal (--fetch-oldunreal; without
+ * it the engine's setup stops and says so: only OldUnreal may distribute their patch). */
+void OuPrepareMode(BOOL Fetch);
+void OuPrepareRange(int From, int To, int Steps);     /* what the next steps are of the whole, in percent; Steps: how many OuRunSteps' program has */
+BOOL OuPrepareWorked(void);                           /* a step has begun: something was made, not only checked */
+void OuPrint(const WCHAR* Text);                      /* a line on standard output, UTF-8 */
+/* RECOMPLAUNCHER_DATA, the one folder RecompLauncher lets a game write to; FALSE when it is not set. OuDataDir and OwnFolder follow it. */
+BOOL OuLauncherData(WCHAR* Out);
+BOOL OuHasArg(const WCHAR* Name);                     /* on the command line */
+BOOL OuArgValue(const WCHAR* Prefix, WCHAR* Out);     /* --game-dir=<value> */
 
 /* ---- messages (modal): Ask is Yes/No */
 void OuError(const WCHAR* Title, const WCHAR* Text);
@@ -77,7 +89,7 @@ BOOL OuChooseGame(const WCHAR* AppName, const WCHAR* AppId, BOOL (*IsGameFolder)
 int OuRunSteps(WCHAR* Cmd, const WCHAR* Cwd, const WCHAR* Title, char* Last, int LastMax);
 
 /* ---- the whole first start in one call: the game folder, the download, the unpacking, our files, the patch, the clean-up.
- * Everything is described by an OuGame; the launcher's later code finds the finished folder in Target. FALSE: the player cancelled or
+ * Everything is described by an OuGame; the launcher's later code finds the finished folder in Target. FALSE: the player canceled or
  * it failed (the player has been told). */
 typedef struct {
 	const WCHAR* AppName;       /* "Unreal Tournament": the window titles */
@@ -86,7 +98,7 @@ typedef struct {
 	const WCHAR* EngineWhat;    /* "OldUnreal's Unreal Tournament patch 469e" */
 	OuMapFn Map;                /* which entries of the zip to unpack and where (NULL: all, as they are) */
 	void* MapUser;
-	BOOL OwnFolder;             /* TRUE: the engine goes beside the launcher (the launcher's folder is the install); FALSE: into the game folder the player chooses */
+	BOOL OwnFolder;             /* TRUE: the engine goes beside the launcher (the launcher's folder is the install; under RecompLauncher its data folder's "game"); FALSE: into the game folder the player chooses */
 	BOOL (*IsGameFolder)(const WCHAR* Dir);       /* the player's game: for the folder question */
 	const WCHAR* GameHint;      /* "the folder with System, Maps, Textures, Sounds" */
 	const WCHAR* PayloadDir;    /* our files, a folder beside the launcher (laid over the engine, replacing) */

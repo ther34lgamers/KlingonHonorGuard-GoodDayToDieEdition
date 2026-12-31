@@ -536,6 +536,7 @@ def make_ini(a, force=False):
 
 
 def main():
+    sys.stdout.reconfigure(errors="backslashreplace")      # (Windows: a folder's name may have letters the output's encoding lacks)
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--install", required=True); ap.add_argument("--engine", required=True); ap.add_argument("--out")
     ap.add_argument("--work"); ap.add_argument("--engine-bin"); ap.add_argument("--keep-work", action="store_true")

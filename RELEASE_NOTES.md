@@ -1,16 +1,23 @@
 ## Requirements
 
-- Your own **Klingon Honor Guard**, patched to v1.1 (the patch is on the first CD): the folder with System, Maps, Textures, Sounds and the Avi folder of the second CD. No download contains game files or any of OldUnreal's files: the first start downloads OldUnreal's 227k_15 patch from OldUnreal (an internet connection, once).
-- **windows-x64:** 64-bit Windows, also Windows on ARM under its x64 emulation; it brings its own Python and ffmpeg. **windows-x86:** 32-bit Windows, the same without the materials.
+- Your own **Klingon Honor Guard**, patched to v1.1 (the patch is on the first CD): the folder with System, Maps, Textures, Sounds and the Avi folder of the second CD. No download contains game files. The desktop downloads contain none of OldUnreal's files either: the first start downloads OldUnreal's 227k_15 patch from OldUnreal (an internet connection, once). Only the Android app carries the engine.
+- **windows-x64:** 64-bit Windows, also Windows on ARM under its x64 emulation; it brings its own Python and ffmpeg. There is no 32-bit Windows package any more.
 - **linux-x64, linux-arm64, linux-x86** (zip or AppImage): Linux on x86-64, ARM64 or 32-bit x86 with Python 3; curl or wget, tar and bzip2 for the first start; ffmpeg for the videos and the music; NumPy, SciPy and Pillow for the materials. The 32-bit release needs 32-bit X11 and OpenGL libraries.
-- **Android:** the app of v0.1.12, unchanged.
+- **Android:** Android 10 or newer on 64-bit ARM, or an Intel or AMD Chromebook; OpenGL ES 3 for the GPU renderers.
 - **macOS:** macOS 11 or newer on Apple silicon or Intel, an internet connection for the first start, and your Klingon Honor Guard folder (System, Maps, Textures, Sounds and the Avi folder of the second CD: the game installed from its CDs, copied from a PC).
+
+## New: RecompLauncher
+
+- [RecompLauncher](https://recomplauncher.com) can set the game up on Windows, Linux and macOS: choose your Klingon Honor Guard folder, tick the download of OldUnreal's patch, and it does the rest. It has the renderer, anti-aliasing and V-Sync among its settings.
+- Cloud saves in RecompLauncher, on the desktop and on Android. Phone and computer keep separate copies.
+- `KlingonHonorGuard-<version>-macos-universal.zip` is the Mac app as the launcher installs it. Without the launcher, take the disk image.
+- On Linux the game folder may now be a symbolic link.
 
 ## Installation
 
 ### Windows
 
-1. Download the Windows zip of this release (windows-x64 on 64-bit Windows).
+1. Download the Windows zip of this release (windows-x64).
 2. Extract the zip anywhere and start `Klingon Honor Guard.exe`.
 3. Follow the steps in the window; it needs an internet connection once. Later starts go straight into the game. The zip's `README.txt` has the details.
 
@@ -32,12 +39,13 @@ The disk image's `README.txt` has the details; `open -a "Klingon Honor Guard" --
 ### Android
 
 1. On the PC, make the data folder with a desktop release (README-Android.txt in the zips) and copy it to the device.
-2. Install KlingonHonorGuard-v0.1.12-android-arm64-x86_64.apk
+2. Install KlingonHonorGuard-<version>-android-arm64-x86_64.apk
 3. Start Klingon Honor Guard; the setup screen asks for the data folder.
 
 ## Known issues
 
 - **The Mac app was tested on one Mac,** an M1 with macOS 27, natively (arm64), not on an Intel Mac or under Rosetta, nor on macOS 11 to 26. Its Cancel button and an update from one release to the next were not tried on a Mac. Reports are welcome.
+- **The setup in RecompLauncher** was run on Linux x64, on an M1 Mac and, under Wine, for Windows x64; not on an Intel Mac, a real Windows PC or Linux ARM64 or 32-bit x86 hardware.
 - The Mac app is signed ad hoc, not notarized: macOS asks once (step 2 above).
 - **The first start has not been run on a real Windows PC or on Linux ARM64 / 32-bit x86 hardware:** Windows was run under Wine, the Linux ARM64 and x86 packages are built the same way but were not started. The zenity and kdialog progress dialogs were not looked at (the terminal output was). Reports are welcome.
 - **The download is from OldUnreal:** if their release page moves or changes a file, the first start stops at the checksum and says so; the package then needs an update.

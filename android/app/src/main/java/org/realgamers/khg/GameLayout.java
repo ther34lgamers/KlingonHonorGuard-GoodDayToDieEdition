@@ -67,6 +67,27 @@ public final class GameLayout {
         return on;
     }
 
+    /** Save (KHG.ini: SavePath=../Save): the saved games live in the data folder, so they stay when the app is reinstalled or
+     *  changes signature; the saves of an app that kept them in files/game/Save are copied there first (no overwrite). SaveDoor
+     *  calls it too, before the first start. True when files/game/Save leads to the data folder. */
+    static boolean linkSaves(File data, File game, List<String> notes) throws Exception {
+        File save = new File(data, "Save"), gsave = new File(game, "Save");
+        save.mkdirs();
+        if (save.isDirectory()) {
+            if (gsave.isDirectory() && !Files.isSymbolicLink(gsave.toPath())) {
+                File[] old = gsave.listFiles(); int moved = 0;
+                if (old != null) for (File f : old) {
+                    File t = new File(save, f.getName());
+                    try { if (!t.exists()) { Files.copy(f.toPath(), t.toPath()); moved++; } f.delete(); }
+                    catch (IOException e) { notes.add("save not moved: " + f + " (" + e.getMessage() + ")"); }
+                }
+                if (gsave.delete() && moved > 0) notes.add("saves: " + moved + " moved to " + save);
+            }
+            if (!gsave.isDirectory() || Files.isSymbolicLink(gsave.toPath())) { link(save, gsave); return true; }
+        } else notes.add("cannot create " + save + ": saved games stay in the app");
+        return false;
+    }
+
     /** Returns human-readable notes; throws only for hard errors. */
     public static List<String> prepare(Context c, File data) throws Exception {
         List<String> notes = new ArrayList<>();
@@ -93,22 +114,7 @@ public final class GameLayout {
             File src = new File(data, d), dst = new File(game, d);
             if (src.isDirectory()) { link(src, dst); linked++; } else dst.delete();
         }
-        // Save (KHG.ini: SavePath=../Save): the saved games live in the data folder, so they stay when the app is reinstalled or
-        // changes signature; the saves of an app that kept them in files/game/Save are copied there first (no overwrite)
-        File save = new File(data, "Save"), gsave = new File(game, "Save");
-        save.mkdirs();
-        if (save.isDirectory()) {
-            if (gsave.isDirectory() && !Files.isSymbolicLink(gsave.toPath())) {
-                File[] old = gsave.listFiles(); int moved = 0;
-                if (old != null) for (File f : old) {
-                    File t = new File(save, f.getName());
-                    try { if (!t.exists()) { Files.copy(f.toPath(), t.toPath()); moved++; } f.delete(); }
-                    catch (IOException e) { notes.add("save not moved: " + f + " (" + e.getMessage() + ")"); }
-                }
-                if (gsave.delete() && moved > 0) notes.add("saves: " + moved + " moved to " + save);
-            }
-            if (!gsave.isDirectory() || Files.isSymbolicLink(gsave.toPath())) { link(save, gsave); linked++; }
-        } else notes.add("cannot create " + save + ": saved games stay in the app");
+        if (linkSaves(data, game, notes)) linked++;
         notes.add("data: " + linked + " folders linked from " + data);
         // The renderers the app runs, in the game's own list (Preferences > Video > Video Driver): NabGpuDrv has no .int of its own;
         // SoftDrv's ships with 227 (SystemLocalized/int), written here only when the player's data lacks it.

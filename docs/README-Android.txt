@@ -7,7 +7,7 @@ Star Trek: The Next Generation: Klingon Honor Guard (MicroProse, 1998) on OldUnr
 2. Build the data folder with the desktop package:
      Linux:   ./KlingonHonorGuard-Android-Data.sh [--game-dir=DIR]
      Windows: "Klingon Honor Guard Android Data.bat" [--game-dir=DIR]
-   It takes a minute or two and writes Android/KlingonHonorGuard in the package's folder (about 1.3 GB): the original's packages rebuilt for 227k, the maps, the videos, the music and the materials. The Windows x64 and Linux packages make the materials (on Linux with NumPy, SciPy and Pillow installed); the 32-bit Windows one can't.
+   It takes a minute or two and writes Android/KlingonHonorGuard in the package's folder (about 1.3 GB): the original's packages rebuilt for 227k, the maps, the videos, the music and the materials. The Windows x64 and Linux packages make the materials (on Linux with NumPy, SciPy and Pillow installed).
 3. Copy that folder to the device as KlingonHonorGuard in its main storage (/sdcard/KlingonHonorGuard): over a USB cable with the device's file transfer, or with --push in step 2 (adb, USB debugging on; with several devices connected, set ANDROID_SERIAL).
 4. Install the APK, open "Klingon Honor Guard", grant "All files access", tap "Save location and check data" (you can type in another location), then Play. "Play (software renderer)" is for devices whose graphics driver struggles with the GPU renderer.
 
@@ -17,6 +17,8 @@ Saved games live in the data folder (KlingonHonorGuard/Save), so they survive re
 
 If the settings leave the game unplayable (gamepad switched off, controls messed up): quit the game, long-press the app's icon, choose Setup, then "Reset controls and settings to defaults". Saved games and server profiles stay.
 
-Updating: install the newer APK over the old one (same signature). A newer desktop package can build the data folder again; copy it over the old one (Save is kept).
+RecompLauncher on Android can keep the saved games in its cloud saves, wherever the data folder is. No other app can ask for them.
+
+Updating: install the newer APK over the old one. A newer desktop package can build the data folder again; copy it over the old one (Save is kept).
 
 By the real gamers. The port's tools and scripts. OldUnreal: the 227k engine. The app's glibc userland: the GNU C Library (LGPL). pl_mpeg (Dominic Szablewski, MIT): the video decoder.

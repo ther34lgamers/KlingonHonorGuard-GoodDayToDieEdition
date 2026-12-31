@@ -1,0 +1,237 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Klingon Honor Guard",
+  "repo": "ther34lgamers/KlingonHonorGuard-GoodDayToDieEdition",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your installed copy of Star Trek: The Next Generation: Klingon Honor Guard (its folder)",
+      "help": "The installed folder, patched to v1.1 (the patch is on the first CD), with System, Maps, Textures and Sounds, and the Avi folder of the second CD. It's only read.",
+      "role": "game",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "file": "System/Klingons.u"
+      }
+    }
+  ],
+  "prepare": {
+    "program": [
+      "Klingon Honor Guard.exe",
+      "KlingonHonorGuard.AppImage",
+      "Klingon Honor Guard.app"
+    ],
+    "args": [
+      "--prepare",
+      "--game-dir={input:game}"
+    ],
+    "label": "The engine from OldUnreal, and your copy converted for it (a few minutes)",
+    "done": [
+      "{data}/game/System/KHGData.txt"
+    ],
+    "options": [
+      {
+        "id": "oldunreal",
+        "label": "Download OldUnreal's Unreal patch 227k_15",
+        "note": "The engine the game runs on. Only OldUnreal may distribute it, so it comes straight from their GitHub page (about 118 MB on Windows, 125 MB on Linux, 153 MB on a Mac).",
+        "required": true,
+        "args": [
+          "--fetch-oldunreal"
+        ],
+        "license": {
+          "name": "OldUnreal's license",
+          "url": "https://github.com/OldUnreal/Unreal-testing/blob/master/LICENSE.md"
+        }
+      }
+    ]
+  },
+  "start": {
+    "program": [
+      "Klingon Honor Guard.exe",
+      "KlingonHonorGuard.AppImage",
+      "Klingon Honor Guard.app"
+    ],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/game/Save/*.usa"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/game/System/UnrealOSX.ini",
+          "if": "{data}/game/System/UnrealOSX.ini"
+        },
+        {
+          "path": "{data}/game/SystemARM64/KHG.ini",
+          "if": "{data}/game/SystemARM64/KHG.ini"
+        },
+        {
+          "path": "{data}/game/System64/KHG.ini",
+          "if": "{data}/game/System64/KHG.ini"
+        },
+        {
+          "path": "{data}/game/System/KHG.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "help": "XOpenGL and XOpenGL EX need OpenGL 3.3 and draw the materials (relief and reflections). EX adds per-pixel lighting of characters and weapons (64-bit Linux and Macs). Software is the original look, without OpenGL. Macs always use XOpenGL EX instead of Software.",
+      "group": "Video",
+      "choices": [
+        {
+          "label": "XOpenGL",
+          "set": {
+            "Engine.Engine/GameRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice",
+            "Engine.Engine/WindowedRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice"
+          }
+        },
+        {
+          "label": "XOpenGL EX",
+          "set": {
+            "Engine.Engine/GameRenderDevice": "XOpenGLDrvEX.XOpenGLRenderDevice",
+            "Engine.Engine/WindowedRenderDevice": "XOpenGLDrvEX.XOpenGLRenderDevice"
+          }
+        },
+        {
+          "label": "Software",
+          "set": {
+            "Engine.Engine/GameRenderDevice": "SoftDrv.SoftwareRenderDevice",
+            "Engine.Engine/WindowedRenderDevice": "SoftDrv.SoftwareRenderDevice"
+          }
+        }
+      ]
+    },
+    {
+      "id": "antialiasing",
+      "label": "Anti-Aliasing",
+      "help": "Smoother edges, at a cost in frame rate. For the XOpenGL renderer.",
+      "group": "Video",
+      "when": {
+        "Engine.Engine/GameRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseAA": "False"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseAA": "True",
+            "XOpenGLDrv.XOpenGLRenderDevice/NumAASamples": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseAA": "True",
+            "XOpenGLDrv.XOpenGLRenderDevice/NumAASamples": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseAA": "True",
+            "XOpenGLDrv.XOpenGLRenderDevice/NumAASamples": "8"
+          }
+        }
+      ]
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "Stops tearing. Adaptive lets a late frame through instead of waiting. For the XOpenGL renderer.",
+      "group": "Video",
+      "when": {
+        "Engine.Engine/GameRenderDevice": "XOpenGLDrv.XOpenGLRenderDevice"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseVSync": "Off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseVSync": "On"
+          }
+        },
+        {
+          "label": "Adaptive",
+          "set": {
+            "XOpenGLDrv.XOpenGLRenderDevice/UseVSync": "Adaptive"
+          }
+        }
+      ]
+    }
+  ],
+  "folders": {
+    "logs": [
+      {
+        "path": "{data}/game/SystemARM64",
+        "if": "{data}/game/SystemARM64"
+      },
+      {
+        "path": "{data}/game/System64",
+        "if": "{data}/game/System64"
+      },
+      {
+        "path": "{data}/game/System"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}/game/Save"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Open Saves Folder",
+      "open": "saves"
+    },
+    {
+      "id": "logs",
+      "label": "Open Settings and Logs Folder",
+      "open": "logs"
+    }
+  ],
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "linux": {
+      "glibc": "2.35",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "macos": {
+      "version": "11",
+      "minimum": {
+        "os": "macOS 11 or newer, Apple silicon or Intel"
+      }
+    },
+    "notes": "The setup needs an internet connection once. On Linux it also needs curl or wget, tar, bzip2, python3 and ffmpeg with libvorbis; with NumPy, SciPy and Pillow it makes the materials (relief and reflections) too. The software renderer needs no OpenGL."
+  }
+}

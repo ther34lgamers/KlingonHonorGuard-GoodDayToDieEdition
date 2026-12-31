@@ -29,6 +29,7 @@
 #        game.conf       packaging/appimage/<game>.conf: the game's name, its launcher, the game files to look for
 #        game/           the port's own files (the payload), unchanged
 #        setup/          the download library and the pinned downloads (oldunreal.manifest)
+#        recomplauncher.json    RecompLauncher's setup, settings and save places, read from the image's top (when the package has one)
 #        <id>.desktop, <id>.png, .DirIcon    the menu entry and icon (the icon is the Android app's launcher icon)
 #   3. pack the AppDir into a squashfs image (zstd; root-owned files; the files' times as they are in the zip) and append it to
 #      the runtime: the result is the .AppImage, made executable.

@@ -18,11 +18,11 @@ sudo apt install clang llvm lld g++ gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 nasm
 ## Build
 
 ```
-git clone <this repository> && cd Klingon-Honor-Guard-Release
-scripts/build-release.sh v0.1.15 --code 18 --game-dir "<your KHG folder>" --accept-microsoft-license --accept-android-sdk-license
+git clone <this repository> && cd KlingonHonorGuard-GoodDayToDieEdition
+scripts/build-release.sh v0.2.0 --code 18 --game-dir "<your KHG folder>" --accept-microsoft-license --accept-android-sdk-license
 ```
 
-* `<tag>` (here `v0.1.15`) names the packages and must look like `vX.Y.Z`; `--any-tag` takes any name (for test builds, say `ci-1`). No installed copy? `scripts/extract-discs.sh` makes one from your two CD images.
+* `<tag>` (here `v0.2.0`) names the packages and must look like `vX.Y.Z`; `--any-tag` takes any name (for test builds, say `ci-1`). No installed copy? `scripts/extract-discs.sh` makes one from your two CD images.
 * `--code <N>`: the Android version code. It has to grow with every published app, or Android refuses the update. Only the app needs it.
 * `--desktop`, `--android`, `--macos`: build only those parts. Without any of them you get the desktop packages and the app.
 * `--accept-microsoft-license`: accepts Microsoft's terms for the C runtime and Windows SDK that `xwin` downloads. Without it there are no Windows packages.
@@ -32,9 +32,9 @@ scripts/build-release.sh v0.1.15 --code 18 --game-dir "<your KHG folder>" --acce
 
 The packages land in:
 
-* `build/release/KlingonHonorGuard-<tag>-{windows-x86,windows-x64,linux-x86,linux-x64,linux-arm64}.zip` and the three `.AppImage`s
+* `build/release/KlingonHonorGuard-<tag>-{windows-x64,linux-x86,linux-x64,linux-arm64}.zip` and the three `.AppImage`s
 * `build/release/KlingonHonorGuard-<tag>-android-arm64-x86_64.apk`
-* `build/macos/khg/release/<tag>/KlingonHonorGuard-<tag>-macos.dmg` (with `--macos`)
+* `build/macos/khg/release/<tag>/KlingonHonorGuard-<tag>-macos.dmg`, and `-macos-universal.zip` with the same app for RecompLauncher (with `--macos`)
 
 with their SHA-256 sums printed at the end. The first run takes a while (every platform's native code); later runs reuse `build/` and `third_party/`.
 
@@ -43,7 +43,7 @@ with their SHA-256 sums printed at the end. The first run takes a while (every p
 It's built on a Mac, driven from the Linux PC over SSH: `scripts/macos/remote.sh` copies what the build needs to the Mac (`MAC_DIR`, default `~/UEM`) and brings the image back. Set `MAC_HOST` to the Mac's ssh name (default `MacBookPro`) and add `--macos`:
 
 ```
-MAC_HOST=<your Mac> scripts/build-release.sh v0.1.15 --desktop --macos --accept-microsoft-license
+MAC_HOST=<your Mac> scripts/build-release.sh v0.2.0 --desktop --macos --accept-microsoft-license
 ```
 
 On the Mac the build makes the whole app from OldUnreal's macOS disk image (`scripts/fetch-deps.sh --macos`, SHA-256 checked) and signs it ad hoc. Then it turns it into a small setup app that carries our files and byte deltas of the files we change (our bytes only), and no file of OldUnreal's. Before the image is made, the build runs that setup from OldUnreal's image, fresh and as an update, and checks that it rebuilds the app file for file. `scripts/check-no-oldunreal.sh` checks the image once more. `scripts/package-macos.sh <tag>` is the step on its own and lists anything missing. The app isn't notarized.

@@ -5,7 +5,7 @@ Unreal's original software renderer (`SoftDrv.dll`, the `SoftDrv.SoftwareRenderD
 The port was reverse-engineered from the Windows `SoftDrv.dll` that ships with OldUnreal 469e, routine by routine. Each routine is checked against the original machine code, which runs in a CPU emulator, and must give **byte-identical** results. Whole frames match the original running under Wine: 99.96% of the pixels are identical on a static scene.
 
 Every rendering path of the original is ported:
-- 32-bit, 16-bit (5-6-5) and 15-bit (5-5-5) colour, each with the original's MMX code and its plain ("Pentium") code;
+- 32-bit, 16-bit (5-6-5) and 15-bit (5-5-5) color, each with the original's MMX code and its plain ("Pentium") code;
 - BSP surfaces (light maps, fog maps, texture smoothing), meshes, tiles and fonts, and lines;
 - the editor's hit testing.
 

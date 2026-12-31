@@ -1,0 +1,17 @@
+# what the build downloads and makes: OldUnreal's patches and SDKs, toolchains, packages (scripts/fetch-deps.sh, scripts/build-release.sh)
+/build/
+/third_party/
+__pycache__/
+# the Android app: Gradle's output, the staged libraries and assets (scripts/android-libs.sh, tools/android_payload.py), and the icon from
+# the player's Khg.exe (game artwork: never committed)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/src/main/jniLibs/
+/android/app/src/main/assets/
+/android/app/src/khg-res/
+# signing keys
+*.jks
+*.keystore
+release.pass

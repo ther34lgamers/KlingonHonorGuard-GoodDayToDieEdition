@@ -14,7 +14,7 @@ tag="${1:?usage: scripts/android-release.sh <tag> <version code>}"; code="${2:-}
 . "$repo/scripts/android-env.sh"; sdk="$ANDROID_HOME"; jdk="$JAVA_HOME"     # fetch-android-sdk.sh's SDK, else the environment's
 bt="$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)"
 key="${KHG_RELEASE_KEYSTORE:-$HOME/.config/khg-android/release.jks}"
-[[ "${APK_DEBUG:-0}" == 1 ]] || [[ -f "$key" ]] || "$repo/scripts/android-newkey.sh" "$key" khg     # a clean machine has none: make one (it says what that means)
+[[ "${APK_DEBUG:-0}" == 1 ]] || [[ -f "$key" ]] || "$repo/scripts/android-newkey.sh" "$key" khg "CN=Klingon Honor Guard for Android, O=local build"     # a clean machine has none: make one (it says what that means)
 jnir="$GAME_FOLDER/android/app/src/main/jniLibs"; jni="$jnir/arm64-v8a"
 [[ -f "$GAME_FOLDER/android/app/src/main/assets/ue-payload.txt" ]] || { echo "no staged payload: scripts/android-libs.sh, then tools/android_payload.py" >&2; exit 1; }
 for need in libld_so.so libc_so_6.so libm_so_6.so libue227exe.so libnabgpu.so libaxopengl.so; do [[ -f "$jni/$need" ]] || { echo "missing $need (scripts/android-libs.sh)" >&2; exit 1; }; done
@@ -35,9 +35,11 @@ fi
 
 variant=Release; sfx=""; [[ "${APK_DEBUG:-0}" == 1 ]] && { variant=Debug; sfx="-debug"; }      # APK_DEBUG=1: a debug build (debug-signed by Gradle, debuggable)
 cd "$GAME_FOLDER/android"
-JAVA_HOME="$jdk" ANDROID_HOME="$sdk" GRADLE_USER_HOME="${GRADLE_USER_HOME:-$repo/build/gradle-home}" ./gradlew --no-daemon -q \
+# (the key by its path: Java takes the home folder from the account, not from HOME)
+KHG_RELEASE_KEYSTORE="$key" JAVA_HOME="$jdk" ANDROID_HOME="$sdk" GRADLE_USER_HOME="${GRADLE_USER_HOME:-$repo/build/gradle-home}" ./gradlew --no-daemon -q \
   -PueVersionName="$name" -PueVersionCode="$code" clean :app:assemble${variant}
 apk="$GAME_FOLDER/android/app/build/outputs/apk/${variant,,}/app-${variant,,}.apk"
+[[ -f "$apk" ]] || { echo "Gradle made no signed app ($apk): is the key ($key) with its release.pass there?" >&2; exit 1; }
 # Gradle can keep stale native libraries under reused names: every packaged library must be the staged one
 bad=0; n=0
 for f in "$jnir"/*/lib*.so; do
@@ -51,6 +53,7 @@ certs="$(JAVA_HOME="$jdk" "$bt/apksigner" verify --print-certs "$apk" 2>/dev/nul
 grep -q "versionName='$name'" <<< "$badging" || { echo "$apk does not have version $name" >&2; exit 1; }
 grep -q "versionCode='$code'" <<< "$badging" || { echo "$apk does not have version code $code" >&2; exit 1; }
 [[ "${APK_DEBUG:-0}" == 1 ]] || { grep -q "application-debuggable" <<< "$badging" && { echo "$apk is debuggable" >&2; exit 1; }; }
+"$repo/scripts/check-no-build-paths.sh" "$apk"
 abis=arm64; [[ -d "$jnir/x86_64" ]] && abis=arm64-x86_64
 out="$repo/build/release/KlingonHonorGuard-$tag-android-$abis$sfx.apk"; mkdir -p "$(dirname "$out")"; cp -f "$apk" "$out"
 echo "$(du -h "$out" | cut -f1)  $out  (version $name, code $code, release-signed, $n libraries checked)"
